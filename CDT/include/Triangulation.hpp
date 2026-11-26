@@ -2696,8 +2696,6 @@ Unrefined Triangulation<T, TNearPointLocator>::refineTriangles(
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
 
-    tryInitNearestPointLocator();
-
     Unrefined unrefined;
     VertInd remainingVertexBudget = maxVerticesToInsert;
     const VertInd steinerVerticesOffset = VertInd(vertices.size());
@@ -2759,9 +2757,9 @@ Unrefined Triangulation<T, TNearPointLocator>::refineTriangles(
             continue;
         }
         const V2d<T> circumcenterPos = circumcenter(v0, v1, v2);
-        const OptionalTriInd triAtCircumcenter = walkTriangles(
-            m_nearPtLocator.nearPoint(circumcenterPos, vertices),
-            circumcenterPos);
+        // every vertex of the triangle is one circumradius away
+        const OptionalTriInd triAtCircumcenter =
+            walkTriangles(vv[0], circumcenterPos);
         if(!triAtCircumcenter.hasValue())
         {
             // circumcenter falls outside triangulated area
@@ -2849,7 +2847,6 @@ Unrefined Triangulation<T, TNearPointLocator>::refineTriangles(
         else
             insertVertexOnEdge(iVert, trisAt[0], trisAt[1], true);
         ensureDelaunayByEdgeFlips(iVert);
-        tryAddVertexToLocator(iVert);
 
         TriInd start = m_vertTris[iVert];
         TriInd currTri = start;
