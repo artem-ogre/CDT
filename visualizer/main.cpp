@@ -497,7 +497,7 @@ private:
 
             // collect which triangles the chosen finalize option would erase
             // upfront so refinement (below) can skip refining them
-            CDT::TriIndUSet toErase;
+            std::vector<bool> toErase;
             switch(m_finalizeType)
             {
             case FinalizeTriangulation::DontFinalize:
