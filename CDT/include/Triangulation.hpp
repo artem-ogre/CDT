@@ -448,11 +448,11 @@ VertInd Triangulation<T, TNearPointLocator>::addSplitEdgeVertex(
     (void)vertexType;
 #endif
 
-    std::stack<TriInd> triStack = insertVertexOnEdge(iSplitVert, iT, iTopo);
+    insertVertexOnEdge(iSplitVert, iT, iTopo);
     // before the flips: isFlipNeeded needs the halves to be fixed
     splitFixedEdge(edge, iSplitVert);
     tryAddVertexToLocator(iSplitVert);
-    ensureDelaunayByEdgeFlips(iSplitVert, triStack);
+    ensureDelaunayByEdgeFlips(iSplitVert);
     return iSplitVert;
 }
 
@@ -1157,16 +1157,17 @@ Triangulation<T, TNearPointLocator>::insertVertex_FlipFixedEdges(
     const V2d<T>& v1 = vertices[iV1];
     const VertInd startVertex = m_nearPtLocator.nearPoint(v1, vertices);
     array<TriInd, 2> trisAt = walkingSearchTrianglesAt(iV1, startVertex);
-    std::stack<TriInd> triStack =
-        trisAt[1] == noNeighbor ? insertVertexInsideTriangle(iV1, trisAt[0])
-                                : insertVertexOnEdge(iV1, trisAt[0], trisAt[1]);
+    if(trisAt[1] == noNeighbor)
+        insertVertexInsideTriangle(iV1, trisAt[0]);
+    else
+        insertVertexOnEdge(iV1, trisAt[0], trisAt[1]);
 
     TriInd iTopo, n1, n2, n3, n4;
     VertInd iV2, iV3, iV4;
-    while(!triStack.empty())
+    while(!m_triStack.empty())
     {
-        const TriInd iT = triStack.top();
-        triStack.pop();
+        const TriInd iT = m_triStack.back();
+        m_triStack.pop_back();
 
         edgeFlipInfo(iT, iV1, iTopo, iV2, iV3, iV4, n1, n2, n3, n4);
         if(iTopo != noNeighbor && isFlipNeeded(iV1, iV2, iV3, iV4, true))
@@ -1180,8 +1181,8 @@ Triangulation<T, TNearPointLocator>::insertVertex_FlipFixedEdges(
             }
 
             flipEdge(iT, iTopo, iV1, iV2, iV3, iV4, n1, n2, n3, n4);
-            triStack.push(iT);
-            triStack.push(iTopo);
+            m_triStack.push_back(iT);
+            m_triStack.push_back(iTopo);
         }
     }
 
@@ -1202,11 +1203,11 @@ void Triangulation<T, TNearPointLocator>::insertVertex(
 #endif
 
     const array<TriInd, 2> trisAt = walkingSearchTrianglesAt(iVert, walkStart);
-    std::stack<TriInd> triStack =
-        trisAt[1] == noNeighbor
-            ? insertVertexInsideTriangle(iVert, trisAt[0])
-            : insertVertexOnEdge(iVert, trisAt[0], trisAt[1], true);
-    ensureDelaunayByEdgeFlips(iVert, triStack);
+    if(trisAt[1] == noNeighbor)
+        insertVertexInsideTriangle(iVert, trisAt[0]);
+    else
+        insertVertexOnEdge(iVert, trisAt[0], trisAt[1], true);
+    ensureDelaunayByEdgeFlips(iVert);
 }
 
 template <typename T, typename TNearPointLocator>
@@ -1220,22 +1221,21 @@ void Triangulation<T, TNearPointLocator>::insertVertex(const VertInd iVert)
 
 template <typename T, typename TNearPointLocator>
 void Triangulation<T, TNearPointLocator>::ensureDelaunayByEdgeFlips(
-    const VertInd iV1,
-    std::stack<TriInd>& triStack)
+    const VertInd iV1)
 {
     TriInd iTopo, n1, n2, n3, n4;
     VertInd iV2, iV3, iV4;
-    while(!triStack.empty())
+    while(!m_triStack.empty())
     {
-        const TriInd iT = triStack.top();
-        triStack.pop();
+        const TriInd iT = m_triStack.back();
+        m_triStack.pop_back();
 
         edgeFlipInfo(iT, iV1, iTopo, iV2, iV3, iV4, n1, n2, n3, n4);
         if(iTopo != noNeighbor && isFlipNeeded(iV1, iV2, iV3, iV4))
         {
             flipEdge(iT, iTopo, iV1, iV2, iV3, iV4, n1, n2, n3, n4);
-            triStack.push(iT);
-            triStack.push(iTopo);
+            m_triStack.push_back(iT);
+            m_triStack.push_back(iTopo);
         }
     }
 }
@@ -1834,8 +1834,7 @@ void Triangulation<T, TNearPointLocator>::flipEdge(
  *                     n1
  */
 template <typename T, typename TNearPointLocator>
-std::stack<TriInd>
-Triangulation<T, TNearPointLocator>::insertVertexInsideTriangle(
+void Triangulation<T, TNearPointLocator>::insertVertexInsideTriangle(
     VertInd v,
     TriInd iT)
 {
@@ -1865,12 +1864,9 @@ Triangulation<T, TNearPointLocator>::insertVertexInsideTriangle(
     // change triangle neighbor's neighbors to new triangles
     changeNeighbor(n2, iT, iNewT1);
     changeNeighbor(n3, iT, iNewT2);
-    // return newly added triangles
-    std::stack<TriInd> newTriangles;
-    newTriangles.push(iT);
-    newTriangles.push(iNewT1);
-    newTriangles.push(iNewT2);
-    return newTriangles;
+    m_triStack.push_back(iT);
+    m_triStack.push_back(iNewT1);
+    m_triStack.push_back(iNewT2);
 }
 
 /* Inserting a point on the edge between two triangles
@@ -1887,7 +1883,7 @@ Triangulation<T, TNearPointLocator>::insertVertexInsideTriangle(
  *   T2 (bottom)      v3
  */
 template <typename T, typename TNearPointLocator>
-std::stack<TriInd> Triangulation<T, TNearPointLocator>::insertVertexOnEdge(
+void Triangulation<T, TNearPointLocator>::insertVertexOnEdge(
     VertInd v,
     TriInd iT1,
     TriInd iT2,
@@ -1933,13 +1929,10 @@ std::stack<TriInd> Triangulation<T, TNearPointLocator>::insertVertexOnEdge(
         if(fixedEdges.count(sharedEdge))
             splitFixedEdge(sharedEdge, v);
     }
-    // return newly added triangles
-    std::stack<TriInd> newTriangles;
-    newTriangles.push(iT1);
-    newTriangles.push(iTnew2);
-    newTriangles.push(iT2);
-    newTriangles.push(iTnew1);
-    return newTriangles;
+    m_triStack.push_back(iT1);
+    m_triStack.push_back(iTnew2);
+    m_triStack.push_back(iT2);
+    m_triStack.push_back(iTnew1);
 }
 
 template <typename T, typename TNearPointLocator>
@@ -2851,11 +2844,11 @@ Unrefined Triangulation<T, TNearPointLocator>::refineTriangles(
                 iVert, AddVertexType::RefinementCircumcenter);
         }
 #endif
-        std::stack<TriInd> triStack =
-            trisAt[1] == noNeighbor
-                ? insertVertexInsideTriangle(iVert, trisAt[0])
-                : insertVertexOnEdge(iVert, trisAt[0], trisAt[1], true);
-        ensureDelaunayByEdgeFlips(iVert, triStack);
+        if(trisAt[1] == noNeighbor)
+            insertVertexInsideTriangle(iVert, trisAt[0]);
+        else
+            insertVertexOnEdge(iVert, trisAt[0], trisAt[1], true);
+        ensureDelaunayByEdgeFlips(iVert);
         tryAddVertexToLocator(iVert);
 
         TriInd start = m_vertTris[iVert];
