@@ -23,8 +23,6 @@ CDT_ENSURE_PRECISE_MATH_FOR_CONSTRUCTIONS
 namespace CDT
 {
 
-typedef std::deque<TriInd> TriDeque;
-
 namespace detail
 {
 
@@ -101,23 +99,23 @@ void Triangulation<T>::eraseOuterTrianglesAndHoles()
 }
 
 template <typename T>
-TriIndUSet Triangulation<T>::collectSuperTriangle() const
+std::vector<bool> Triangulation<T>::collectSuperTriangle() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
 
     // find triangles adjacent to super-triangle's vertices
-    TriIndUSet toErase;
+    std::vector<bool> toErase(triangles.size());
     for(TriInd iT(0); iT < TriInd(triangles.size()); ++iT)
     {
         if(touchesSuperTriangle(triangles[iT]))
-            toErase.insert(iT);
+            toErase[iT] = true;
     }
     return toErase;
 }
 
 template <typename T>
-TriIndUSet Triangulation<T>::collectOuterTriangles() const
+std::vector<bool> Triangulation<T>::collectOuterTriangles() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -128,18 +126,17 @@ TriIndUSet Triangulation<T>::collectOuterTriangles() const
 }
 
 template <typename T>
-TriIndUSet Triangulation<T>::collectOuterTrianglesAndHoles() const
+std::vector<bool> Triangulation<T>::collectOuterTrianglesAndHoles() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
 
     const std::vector<LayerDepth> triDepths = calculateTriangleDepths();
-    TriIndUSet toErase;
-    toErase.reserve(triangles.size());
+    std::vector<bool> toErase(triangles.size());
     for(std::size_t iT = 0; iT != triangles.size(); ++iT)
     {
         if(triDepths[iT] % 2 == 0)
-            toErase.insert(static_cast<TriInd>(iT));
+            toErase[iT] = true;
     }
     return toErase;
 }
@@ -152,27 +149,22 @@ inline Edge RemapNoSuperTriangle(const Edge& e)
 }
 
 template <typename T>
-void Triangulation<T>::removeTriangles(const TriIndUSet& removedTriangles)
+void Triangulation<T>::removeTriangles(
+    const std::vector<bool>& removedTriangles)
 {
-    if(removedTriangles.empty())
-        return;
     // remove triangles and calculate triangle index mapping
-    TriIndVec triIndMap(triangles.size());
-    for(TriIndUSet::const_iterator it = removedTriangles.begin();
-        it != removedTriangles.end();
-        ++it)
+    TriIndVec triIndMap(triangles.size(), noNeighbor);
+    TriInd iTnew(0);
+    for(TriInd iT(0); iT < TriInd(triangles.size()); ++iT)
     {
-        triIndMap[*it] = noNeighbor;
-    }
-    for(TriInd iT(0), iTnew(0); iT < TriInd(triangles.size()); ++iT)
-    {
-        if(triIndMap[iT] == noNeighbor)
+        // a triangle without a flag is kept
+        if(iT < removedTriangles.size() && removedTriangles[iT])
             continue;
         triIndMap[iT] = iTnew;
         triangles[iTnew] = triangles[iT];
         iTnew++;
     }
-    triangles.erase(triangles.end() - removedTriangles.size(), triangles.end());
+    triangles.erase(triangles.begin() + iTnew, triangles.end());
     // adjust triangles' neighbors
     for(TriInd iT(0); iT < triangles.size(); ++iT)
     {
@@ -200,7 +192,8 @@ const TriIndVec& Triangulation<T>::VertTrisInternal() const
 }
 
 template <typename T>
-void Triangulation<T>::finalizeTriangulation(const TriIndUSet& removedTriangles)
+void Triangulation<T>::finalizeTriangulation(
+    const std::vector<bool>& removedTriangles)
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -211,25 +204,28 @@ void Triangulation<T>::finalizeTriangulation(const TriIndUSet& removedTriangles)
     // Edge re-mapping
     { // fixed edges
         EdgeUSet updatedFixedEdges;
+        updatedFixedEdges.reserve(fixedEdges.size());
         typedef CDT::EdgeUSet::const_iterator It;
         for(It e = fixedEdges.begin(); e != fixedEdges.end(); ++e)
         {
             updatedFixedEdges.insert(RemapNoSuperTriangle(*e));
         }
-        fixedEdges = updatedFixedEdges;
+        fixedEdges.swap(updatedFixedEdges);
     }
     { // overlap count
         unordered_map<Edge, BoundaryOverlapCount> updatedOverlapCount;
+        updatedOverlapCount.reserve(overlapCount.size());
         typedef unordered_map<Edge, BoundaryOverlapCount>::const_iterator It;
         for(It it = overlapCount.begin(); it != overlapCount.end(); ++it)
         {
             updatedOverlapCount.insert(
                 std::make_pair(RemapNoSuperTriangle(it->first), it->second));
         }
-        overlapCount = updatedOverlapCount;
+        overlapCount.swap(updatedOverlapCount);
     }
     { // split edges mapping
         unordered_map<Edge, EdgeVec> updatedPieceToOriginals;
+        updatedPieceToOriginals.reserve(pieceToOriginals.size());
         typedef unordered_map<Edge, EdgeVec>::const_iterator It;
         for(It it = pieceToOriginals.begin(); it != pieceToOriginals.end();
             ++it)
@@ -242,7 +238,7 @@ void Triangulation<T>::finalizeTriangulation(const TriIndUSet& removedTriangles)
             updatedPieceToOriginals.insert(
                 std::make_pair(RemapNoSuperTriangle(it->first), ee));
         }
-        pieceToOriginals = updatedPieceToOriginals;
+        pieceToOriginals.swap(updatedPieceToOriginals);
     }
     // remove other triangles
     removeTriangles(removedTriangles);
@@ -258,14 +254,15 @@ void Triangulation<T>::finalizeTriangulation(const TriIndUSet& removedTriangles)
 }
 
 template <typename T>
-TriIndUSet Triangulation<T>::growToBoundary(std::stack<TriInd> seeds) const
+std::vector<bool>
+Triangulation<T>::growToBoundary(std::stack<TriInd> seeds) const
 {
-    TriIndUSet traversed;
+    std::vector<bool> traversed(triangles.size());
     while(!seeds.empty())
     {
         const TriInd iT = seeds.top();
         seeds.pop();
-        traversed.insert(iT);
+        traversed[iT] = true;
         const Triangle& t = triangles[iT];
         for(Index i(0); i < Index(3); ++i)
         {
@@ -273,8 +270,11 @@ TriIndUSet Triangulation<T>::growToBoundary(std::stack<TriInd> seeds) const
             if(fixedEdges.count(opEdge))
                 continue;
             const TriInd iN = t.neighbors[opoNbr(i)];
-            if(iN != noNeighbor && traversed.count(iN) == 0)
+            if(iN != noNeighbor && !traversed[iN])
+            {
+                traversed[iN] = true;
                 seeds.push(iN);
+            }
         }
     }
     return traversed;
@@ -1578,7 +1578,7 @@ TriIndVec Triangulation<T>::resolveEncroachedEdges(
     const V2d<T>* const circumcenterOrNull,
     const RefinementCriterion::Enum refinementCriterion,
     const T badTriangleThreshold,
-    TriIndUSet* const toEraseOrNull,
+    std::vector<bool>* const toEraseOrNull,
     const T minEdgeLength,
     Unrefined& unrefined)
 {
@@ -1612,7 +1612,7 @@ TriIndVec Triangulation<T>::resolveEncroachedEdges(
         {
             const Triangle& t = triangles[iT];
             const bool isMarkedForErasure =
-                toEraseOrNull && toEraseOrNull->count(iT);
+                toEraseOrNull && (*toEraseOrNull)[iT];
             if(circumcenterOrNull && !isMarkedForErasure &&
                !touchesSuperTriangle(t) &&
                isRefinementNeeded(t, refinementCriterion, badTriangleThreshold))
@@ -1639,7 +1639,7 @@ template <typename T>
 OptionalVertInd Triangulation<T>::splitEncroachedEdge(
     const Edge edge,
     const VertInd steinerVerticesOffset,
-    TriIndUSet* const toEraseOrNull,
+    std::vector<bool>* const toEraseOrNull,
     Unrefined& unrefined)
 {
     const V2d<T>& start = vertices[edge.v1()];
@@ -1687,10 +1687,10 @@ OptionalVertInd Triangulation<T>::splitEncroachedEdge(
     {
         // splitting reuses iT/iTopo for two of the four resulting triangles and
         // appends the other two: propagate erasure marks to the new triangles
-        if(toEraseOrNull->count(iT))
-            toEraseOrNull->insert(TriInd(triangles.size() - 2));
-        if(toEraseOrNull->count(iTopo))
-            toEraseOrNull->insert(TriInd(triangles.size() - 1));
+        std::vector<bool>& toErase = *toEraseOrNull;
+        toErase.resize(triangles.size());
+        toErase[triangles.size() - 2] = toErase[iT];
+        toErase[triangles.size() - 1] = toErase[iTopo];
     }
     return iMid;
 }
@@ -2141,25 +2141,31 @@ bool Triangulation<T>::isFinalized() const
 }
 
 template <typename T>
-unordered_map<TriInd, LayerDepth> Triangulation<T>::peelLayer(
-    std::stack<TriInd> seeds,
+void Triangulation<T>::peelLayer(
+    const TriIndVec& seeds,
     const LayerDepth layerDepth,
-    std::vector<LayerDepth>& triDepths) const
+    std::vector<LayerDepth>& triDepths,
+    std::vector<TriIndVec>& seedsByDepth) const
 {
-    unordered_map<TriInd, LayerDepth> behindBoundary;
-    while(!seeds.empty())
+    TriIndVec stack;
+    for(TriIndVec::const_iterator it = seeds.begin(); it != seeds.end(); ++it)
     {
-        const TriInd iT = seeds.top();
-        seeds.pop();
-        triDepths[iT] = std::min(triDepths[iT], layerDepth);
-        behindBoundary.erase(iT);
+        if(triDepths[*it] <= layerDepth)
+            continue;
+        triDepths[*it] = layerDepth;
+        stack.push_back(*it);
+    }
+    while(!stack.empty())
+    {
+        const TriInd iT = stack.back();
+        stack.pop_back();
         const Triangle& t = triangles[iT];
         for(Index i(0); i < Index(3); ++i)
         {
-            const Edge opEdge(t.vertices[ccw(i)], t.vertices[cw(i)]);
             const TriInd iN = t.neighbors[opoNbr(i)];
             if(iN == noNeighbor || triDepths[iN] <= layerDepth)
                 continue;
+            const Edge opEdge(t.vertices[ccw(i)], t.vertices[cw(i)]);
             if(fixedEdges.count(opEdge))
             {
                 const unordered_map<Edge, LayerDepth>::const_iterator cit =
@@ -2167,13 +2173,15 @@ unordered_map<TriInd, LayerDepth> Triangulation<T>::peelLayer(
                 const LayerDepth triDepth = cit == overlapCount.end()
                                                 ? layerDepth + 1
                                                 : layerDepth + cit->second + 1;
-                behindBoundary[iN] = triDepth;
+                if(seedsByDepth.size() <= triDepth)
+                    seedsByDepth.resize(triDepth + 1);
+                seedsByDepth[triDepth].push_back(iN);
                 continue;
             }
-            seeds.push(iN);
+            triDepths[iN] = layerDepth;
+            stack.push_back(iN);
         }
     }
-    return behindBoundary;
 }
 
 template <typename T>
@@ -2184,29 +2192,14 @@ std::vector<LayerDepth> Triangulation<T>::calculateTriangleDepths() const
 
     std::vector<LayerDepth> triDepths(
         triangles.size(), std::numeric_limits<LayerDepth>::max());
-    std::stack<TriInd> seeds(TriDeque(1, m_vertTris[0]));
-    LayerDepth layerDepth = 0;
-    LayerDepth deepestSeedDepth = 0;
-
-    unordered_map<LayerDepth, TriIndUSet> seedsByDepth;
-    do
+    std::vector<TriIndVec> seedsByDepth(1, TriIndVec(1, m_vertTris[0]));
+    for(std::size_t iLayer = 0; iLayer != seedsByDepth.size(); ++iLayer)
     {
-        const unordered_map<TriInd, LayerDepth>& newSeeds =
-            peelLayer(seeds, layerDepth, triDepths);
-
-        seedsByDepth.erase(layerDepth);
-        typedef unordered_map<TriInd, LayerDepth>::const_iterator Iter;
-        for(Iter it = newSeeds.begin(); it != newSeeds.end(); ++it)
-        {
-            deepestSeedDepth = std::max(deepestSeedDepth, it->second);
-            seedsByDepth[it->second].insert(it->first);
-        }
-        const TriIndUSet& nextLayerSeeds = seedsByDepth[layerDepth + 1];
-        seeds = std::stack<TriInd>(
-            TriDeque(nextLayerSeeds.begin(), nextLayerSeeds.end()));
-        ++layerDepth;
-    } while(!seeds.empty() || deepestSeedDepth > layerDepth);
-
+        TriIndVec seeds;
+        seeds.swap(seedsByDepth[iLayer]);
+        peelLayer(
+            seeds, static_cast<LayerDepth>(iLayer), triDepths, seedsByDepth);
+    }
     return triDepths;
 }
 
@@ -2349,7 +2342,7 @@ Unrefined Triangulation<T>::refineTriangles(
     const VertInd maxVerticesToInsert,
     const RefinementCriterion::Enum refinementCriterion,
     const T refinementThreshold,
-    TriIndUSet* const toEraseOrNull,
+    std::vector<bool>* const toEraseOrNull,
     const T minEdgeLength,
     const RefinementOrder::Enum refinementOrder)
 {
@@ -2381,11 +2374,13 @@ Unrefined Triangulation<T>::refineTriangles(
     const VertInd maxVerticesToInsert,
     const RefinementCriterion::Enum refinementCriterion,
     const T refinementThreshold,
-    TriIndUSet* const toEraseOrNull,
+    std::vector<bool>* const toEraseOrNull,
     const T minEdgeLength)
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
+    if(toEraseOrNull) // a flag for each triangle: added flags keep triangles
+        toEraseOrNull->resize(triangles.size());
 
     Unrefined unrefined;
     VertInd remainingVertexBudget = maxVerticesToInsert;
@@ -2410,7 +2405,7 @@ Unrefined Triangulation<T>::refineTriangles(
     {
         const Triangle& t = triangles[iT];
         if(!touchesSuperTriangle(t) &&
-           !(toEraseOrNull && toEraseOrNull->count(iT)) &&
+           !(toEraseOrNull && (*toEraseOrNull)[iT]) &&
            isRefinementNeeded(t, refinementCriterion, refinementThreshold))
         {
             badTriangles.push(make_tuple(
@@ -2424,7 +2419,7 @@ Unrefined Triangulation<T>::refineTriangles(
         const VerticesArr3 vv = get<2>(badTriangles.top());
         const Triangle& t = triangles[iT];
         badTriangles.pop();
-        if(toEraseOrNull && toEraseOrNull->count(iT))
+        if(toEraseOrNull && (*toEraseOrNull)[iT])
             continue;
         if(vv != t.vertices)
             continue; // skip triangle that got modified since put in queue
@@ -2516,7 +2511,8 @@ Unrefined Triangulation<T>::refineTriangles(
                           : noNeighbor};
         // Skip adding a Steiner point if the triangle will be removed anyway.
         if(toEraseOrNull &&
-           (toEraseOrNull->count(trisAt[0]) || toEraseOrNull->count(trisAt[1])))
+           ((*toEraseOrNull)[trisAt[0]] ||
+            (trisAt[1] != noNeighbor && (*toEraseOrNull)[trisAt[1]])))
         {
             // circumcenter falls into a triangle that will be removed
             ++unrefined.circumcenterOutside;
@@ -2537,6 +2533,8 @@ Unrefined Triangulation<T>::refineTriangles(
             insertVertexInsideTriangle(iVert, trisAt[0]);
         else
             insertVertexOnEdge(iVert, trisAt[0], trisAt[1], true);
+        if(toEraseOrNull) // new triangles are kept
+            toEraseOrNull->resize(triangles.size());
         ensureDelaunayByEdgeFlips(iVert);
 
         TriInd start = m_vertTris[iVert];
@@ -2544,7 +2542,7 @@ Unrefined Triangulation<T>::refineTriangles(
         do
         {
             const Triangle& t = triangles[currTri];
-            if(!(toEraseOrNull && toEraseOrNull->count(currTri)) &&
+            if(!(toEraseOrNull && (*toEraseOrNull)[currTri]) &&
                !touchesSuperTriangle(t) &&
                isRefinementNeeded(t, refinementCriterion, refinementThreshold))
             {
@@ -2565,7 +2563,7 @@ Unrefined Triangulation<T>::refineTriangles(
         {
             const Triangle& t = triangles[iT];
             if(touchesSuperTriangle(t) ||
-               (toEraseOrNull && toEraseOrNull->count(iT)))
+               (toEraseOrNull && (*toEraseOrNull)[iT]))
             {
                 continue;
             }

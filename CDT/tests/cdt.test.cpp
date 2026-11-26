@@ -2074,7 +2074,7 @@ TEST_CASE(
     cdt.insertVertices(vertices);
     cdt.insertEdges(edges);
     auto toErase = cdt.collectOuterTrianglesAndHoles();
-    REQUIRE(toErase.size() > std::size_t(0));
+    REQUIRE(std::count(toErase.begin(), toErase.end(), true) > 0);
 
     const double minAngle = degToRad(20.);
     cdt.refineTriangles(
@@ -2085,7 +2085,7 @@ TEST_CASE(
     {
         if(touchesSuperTriangle(cdt.triangles[iT]))
         {
-            REQUIRE(toErase.count(iT));
+            REQUIRE(toErase[iT]);
         }
     }
     REQUIRE(toErase == cdt.collectOuterTrianglesAndHoles());
@@ -2123,7 +2123,8 @@ TEST_CASE("Ruppert refinement combined with erasing the super-triangle", "")
     // came to touch the super-triangle may be left unmarked
     REQUIRE(toErase == cdt.collectSuperTriangle());
 
-    const std::size_t nKept = cdt.triangles.size() - toErase.size();
+    const std::size_t nKept =
+        cdt.triangles.size() - std::count(toErase.begin(), toErase.end(), true);
     cdt.finalizeTriangulation(toErase);
     REQUIRE(cdt.triangles.size() == nKept);
     REQUIRE(CDT::verifyTopology(cdt));
@@ -2194,7 +2195,8 @@ TEST_CASE("Finalized triangulation rejects erasing, collecting, refining", "")
     REQUIRE(cdt.isFinalized());
 
     // re-finalizing would erase real vertices and shift indices again
-    REQUIRE_THROWS_AS(cdt.finalizeTriangulation(TriIndUSet()), FinalizedError);
+    REQUIRE_THROWS_AS(
+        cdt.finalizeTriangulation(std::vector<bool>()), FinalizedError);
     REQUIRE_THROWS_AS(cdt.eraseOuterTriangles(), FinalizedError);
     REQUIRE_THROWS_AS(cdt.eraseOuterTrianglesAndHoles(), FinalizedError);
     REQUIRE_THROWS_AS(cdt.collectSuperTriangle(), FinalizedError);
@@ -2206,6 +2208,105 @@ TEST_CASE("Finalized triangulation rejects erasing, collecting, refining", "")
 
     REQUIRE(cdt.vertices.size() == std::size_t(4));
     REQUIRE(CDT::verifyTopology(cdt));
+}
+
+TEST_CASE("Triangle masks: missing flags keep triangles and extra flags are ignored")
+{
+    const std::vector<V2d<double> > vertices = {
+        {0., 0.},
+        {10., 0.},
+        {10., 1.},
+        {0., 1.},
+    };
+    const std::vector<Edge> edges = {
+        {VertInd(0), VertInd(1)},
+        {VertInd(1), VertInd(2)},
+        {VertInd(2), VertInd(3)},
+        {VertInd(3), VertInd(0)},
+    };
+    auto cdt = Triangulation<double>();
+    cdt.insertVertices(vertices);
+    cdt.insertEdges(edges);
+    // its triangles are added last and are inside the boundary
+    cdt.insertVertices(std::vector<V2d<double> >{{5., 0.5}});
+    const Triangulation<double> original = cdt;
+
+    SECTION("Refining with an empty mask is refining with no mask")
+    {
+        // no constraint edges: no edge split resizes the mask before it is
+        // read for the first time
+        auto points = Triangulation<double>();
+        points.insertVertices(vertices);
+        auto withoutMask = points;
+        std::vector<bool> toErase; // e.g., nothing collected: not finalizing
+        points.refineTriangles(
+            VertInd(100),
+            RefinementCriterion::SmallestAngle,
+            degToRad(20.),
+            &toErase);
+        withoutMask.refineTriangles(VertInd(100));
+        REQUIRE(points.triangles.size() > std::size_t(9));
+        REQUIRE(topologyString(points) == topologyString(withoutMask));
+        REQUIRE(toErase == std::vector<bool>(points.triangles.size(), false));
+    }
+    SECTION("Removing with an empty mask removes nothing")
+    {
+        cdt.removeTriangles(std::vector<bool>());
+        REQUIRE(topologyString(cdt) == topologyString(original));
+    }
+    SECTION("A shorter mask keeps the triangles it has no flags for")
+    {
+        std::vector<bool> toErase = cdt.collectOuterTriangles();
+        // drop the trailing flags of kept triangles
+        const std::size_t fullSize = toErase.size();
+        while(!toErase.empty() && !toErase.back())
+            toErase.pop_back();
+        REQUIRE(toErase.size() < fullSize);
+        cdt.finalizeTriangulation(toErase);
+        auto erasedFully = original;
+        erasedFully.eraseOuterTriangles();
+        REQUIRE(topologyString(cdt) == topologyString(erasedFully));
+    }
+    SECTION("Flags past the last triangle are ignored")
+    {
+        std::vector<bool> toErase = cdt.collectOuterTriangles();
+        auto erasedFully = original;
+        erasedFully.eraseOuterTriangles();
+        toErase.resize(toErase.size() + 5, true);
+        cdt.finalizeTriangulation(toErase);
+        REQUIRE(topologyString(cdt) == topologyString(erasedFully));
+    }
+}
+
+TEST_CASE("Triangle depth is the smallest over all boundary crossings", "")
+{
+    // A side inserted twice is crossed at depth +2, the other sides at +1:
+    // the triangle must get depth 1, whichever side is doubled
+    for(std::size_t doubled = 0; doubled < 3; ++doubled)
+    {
+        CAPTURE(doubled);
+        Triangulation<double> cdt;
+        cdt.insertVertices(
+            std::vector<V2d<double> >{{0., 0.}, {4., 0.}, {2., 3.}});
+        std::vector<Edge> edges = {
+            {VertInd(0), VertInd(1)},
+            {VertInd(1), VertInd(2)},
+            {VertInd(2), VertInd(0)}};
+        edges.push_back(edges[doubled]);
+        cdt.insertEdges(edges);
+        const std::vector<LayerDepth> depths = cdt.calculateTriangleDepths();
+        std::size_t nInner = 0;
+        for(std::size_t iT = 0; iT < cdt.triangles.size(); ++iT)
+        {
+            if(touchesSuperTriangle(cdt.triangles[iT]))
+                continue;
+            ++nInner;
+            REQUIRE(depths[iT] == LayerDepth(1));
+        }
+        REQUIRE(nInner == 1);
+        cdt.eraseOuterTrianglesAndHoles();
+        REQUIRE(cdt.triangles.size() == 1);
+    }
 }
 
 TEST_CASE(

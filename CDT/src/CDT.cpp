@@ -35,28 +35,28 @@ template CDT_EXPORT Unrefined Triangulation<float>::refineTriangles<
     VertInd,
     RefinementCriterion::Enum,
     float,
-    TriIndUSet*,
+    std::vector<bool>*,
     float);
 template CDT_EXPORT Unrefined Triangulation<double>::refineTriangles<
     FifoQueue<tuple<double, TriInd, VerticesArr3> > >(
     VertInd,
     RefinementCriterion::Enum,
     double,
-    TriIndUSet*,
+    std::vector<bool>*,
     double);
 template CDT_EXPORT Unrefined Triangulation<float>::refineTriangles<
     std::priority_queue<tuple<float, TriInd, VerticesArr3> > >(
     VertInd,
     RefinementCriterion::Enum,
     float,
-    TriIndUSet*,
+    std::vector<bool>*,
     float);
 template CDT_EXPORT Unrefined Triangulation<double>::refineTriangles<
     std::priority_queue<tuple<double, TriInd, VerticesArr3> > >(
     VertInd,
     RefinementCriterion::Enum,
     double,
-    TriIndUSet*,
+    std::vector<bool>*,
     double);
 
 template CDT_EXPORT DuplicatesInfo

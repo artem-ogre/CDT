@@ -731,9 +731,11 @@ public:
      * @param refinementCriterion refinement strategy that is used to identify
      * bad triangles
      * @param refinementThreshold threshold value for refinement
-     * @param toEraseOrNull if not null, triangles in this set are skipped as
-     * refinement candidates and triangles replacing them are added to it.
-     * Must come from a `collectXXX` method; caller then passes it to
+     * @param toEraseOrNull if not null, triangles marked in this mask are
+     * skipped as refinement candidates and triangles replacing them are marked.
+     * Flag `i` is for triangle `i`; triangles without a flag are kept, so an
+     * empty mask marks nothing. It is resized to a flag for each triangle.
+     * Usually comes from a `collectXXX` method; caller then passes it to
      * #finalizeTriangulation.
      * @param minEdgeLength don't split edges/triangles already this short:
      * acute corners and close fixed edges can otherwise force ever-shrinking
@@ -747,7 +749,7 @@ public:
         RefinementCriterion::Enum refinementCriterion =
             RefinementCriterion::SmallestAngle,
         T refinementThreshold = degToRad(T(20)),
-        TriIndUSet* toEraseOrNull = NULL,
+        std::vector<bool>* toEraseOrNull = NULL,
         T minEdgeLength = T(1e-6),
         RefinementOrder::Enum refinementOrder = RefinementOrder::FIFO);
     /**
@@ -761,7 +763,7 @@ public:
         RefinementCriterion::Enum refinementCriterion =
             RefinementCriterion::SmallestAngle,
         T refinementThreshold = degToRad(T(20)),
-        TriIndUSet* toEraseOrNull = NULL,
+        std::vector<bool>* toEraseOrNull = NULL,
         T minEdgeLength = T(1e-6));
     /**
      * Find all fixed edges encroached by their opposed vertices
@@ -811,29 +813,30 @@ public:
      * #eraseSuperTriangle would remove.
      * @throw FinalizedError if triangulation was already finalized
      */
-    TriIndUSet collectSuperTriangle() const;
+    std::vector<bool> collectSuperTriangle() const;
     /**
      * Collect triangles outside of constrained boundary: same triangles that
      * #eraseOuterTriangles would remove.
      * @throw FinalizedError if triangulation was already finalized
      */
-    TriIndUSet collectOuterTriangles() const;
+    std::vector<bool> collectOuterTriangles() const;
     /**
      * Collect triangles outside of constrained boundary and auto-detected
      * holes: same triangles that #eraseOuterTrianglesAndHoles would remove.
      * @throw FinalizedError if triangulation was already finalized
      */
-    TriIndUSet collectOuterTrianglesAndHoles() const;
+    std::vector<bool> collectOuterTrianglesAndHoles() const;
     /**
-     * Remove super-triangle and triangles with specified indices.
+     * Remove super-triangle and marked triangles.
      * Adjust internal triangulation state accordingly.
-     * @param removedTriangles indices of triangles to remove
+     * @param removedTriangles flag `i` is true to remove triangle `i`.
+     * Triangles without a flag are kept; extra flags are ignored.
      * @note pair with one of the `collectXXX` methods to combine erasing with
      * #refineTriangles
      * @note invalidates caller-held vertex indices and edges
      * @throw FinalizedError if triangulation was already finalized
      */
-    void finalizeTriangulation(const TriIndUSet& removedTriangles);
+    void finalizeTriangulation(const std::vector<bool>& removedTriangles);
 
     /**
      * Check if the triangulation was finalized with `erase...` method and
@@ -900,11 +903,12 @@ public:
         TriInd n4);
 
     /**
-     * Remove triangles with specified indices.
+     * Remove marked triangles.
      * Adjust internal triangulation state accordingly.
-     * @param removedTriangles indices of triangles to remove
+     * @param removedTriangles flag `i` is true to remove triangle `i`.
+     * Triangles without a flag are kept; extra flags are ignored.
      */
-    void removeTriangles(const TriIndUSet& removedTriangles);
+    void removeTriangles(const std::vector<bool>& removedTriangles);
 
     /// Access internal vertex adjacent triangles
     TriIndVec& VertTrisInternal();
@@ -1067,13 +1071,13 @@ private:
         const V2d<T>* circumcenterOrNull,
         RefinementCriterion::Enum refinementCriterion,
         T badTriangleThreshold,
-        TriIndUSet* toEraseOrNull,
+        std::vector<bool>* toEraseOrNull,
         T minEdgeLength,
         Unrefined& unrefined);
     OptionalVertInd splitEncroachedEdge(
         Edge edge,
         VertInd steinerVerticesOffset,
-        TriIndUSet* toEraseOrNull,
+        std::vector<bool>* toEraseOrNull,
         Unrefined& unrefined);
     void changeNeighbor(TriInd iT, TriInd oldNeighbor, TriInd newNeighbor);
     void changeNeighbor(
@@ -1101,7 +1105,7 @@ private:
     TriInd addTriangle();
     VertInd verticesCount() const;
     TriInd trianglesCount() const;
-    TriIndUSet growToBoundary(std::stack<TriInd> seeds) const;
+    std::vector<bool> growToBoundary(std::stack<TriInd> seeds) const;
     void fixEdge(const Edge& edge);
     void fixEdge(const Edge& edge, const Edge& originalEdge);
     /**
@@ -1184,18 +1188,18 @@ private:
      * It takes starting seed triangles, traverses neighboring triangles, and
      * assigns given layer depth to the traversed triangles. Traversal is
      * blocked by constraint edges. Triangles behind constraint edges are
-     * recorded as seeds of next layer and returned from the function.
+     * recorded as seeds of deeper layers.
      *
      * @param seeds indices of seed triangles
      * @param layerDepth current layer's depth to mark triangles with
      * @param[in, out] triDepths depths of triangles
-     * @return triangles of the deeper layers that are adjacent to the peeled
-     * layer. To be used as seeds when peeling deeper layers.
+     * @param[in, out] seedsByDepth seeds of deeper layers indexed by depth
      */
-    unordered_map<TriInd, LayerDepth> peelLayer(
-        std::stack<TriInd> seeds,
+    void peelLayer(
+        const TriIndVec& seeds,
         LayerDepth layerDepth,
-        std::vector<LayerDepth>& triDepths) const;
+        std::vector<LayerDepth>& triDepths,
+        std::vector<TriIndVec>& seedsByDepth) const;
 
     void insertVertices_Hilbert(VertInd superGeomVertCount);
     std::pair<TriInd, TriInd> edgeTriangles(VertInd a, VertInd b) const;

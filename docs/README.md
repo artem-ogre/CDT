@@ -80,7 +80,7 @@ CDT is a C++ library for generating and refining constraint or conforming Delaun
 - A custom queue of triangles to refine can be used with the `CDT::Triangulation::refineTriangles` template overload: `CDT::FifoQueue` or `std::priority_queue` of `(badness, triangle, its vertices)` tuples.
 - Constraint edges are conformed to: an edge that is encroached by a nearby point is split. New points are never inserted across an input boundary.
 - Refinement stops when the budget of inserted vertices `maxVerticesToInsert` is used up. Edges and triangles that are already shorter than `minEdgeLength` are not split any further.
-- Refinement must be done before the triangulation is finalized with one of the `erase` methods. To refine only the triangles that are kept, collect the triangles to remove first (`CDT::Triangulation::collectSuperTriangle`, `CDT::Triangulation::collectOuterTriangles`, `CDT::Triangulation::collectOuterTrianglesAndHoles`), pass them to `CDT::Triangulation::refineTriangles`, and remove them afterwards with `CDT::Triangulation::finalizeTriangulation`.
+- Refinement must be done before the triangulation is finalized with one of the `erase` methods. To refine only the triangles that are kept, collect a mask of the triangles to remove first (`CDT::Triangulation::collectSuperTriangle`, `CDT::Triangulation::collectOuterTriangles`, `CDT::Triangulation::collectOuterTrianglesAndHoles`), pass them to `CDT::Triangulation::refineTriangles`, and remove them afterwards with `CDT::Triangulation::finalizeTriangulation`.
 
 **Limits of refinement**
 
@@ -271,7 +271,7 @@ Use `CDT::Triangulation::conformToEdges` instead of `CDT::Triangulation::insertE
 cdt.insertVertices(/* points */);
 cdt.insertEdges(/* boundary edges */);
 // collect the triangles to remove first so that they are not refined
-CDT::TriIndUSet toErase = cdt.collectOuterTrianglesAndHoles();
+std::vector<bool> toErase = cdt.collectOuterTrianglesAndHoles();
 CDT::Unrefined unrefined = cdt.refineTriangles(
     /* max. Steiner vertices */ CDT::VertInd(10000),
     CDT::RefinementCriterion::SmallestAngle,
