@@ -190,10 +190,16 @@ void Triangulation<T, TNearPointLocator>::removeTriangles(
     if(removedTriangles.empty())
         return;
     // remove triangles and calculate triangle index mapping
-    TriIndUMap triIndMap;
+    TriIndVec triIndMap(triangles.size());
+    for(TriIndUSet::const_iterator it = removedTriangles.begin();
+        it != removedTriangles.end();
+        ++it)
+    {
+        triIndMap[*it] = noNeighbor;
+    }
     for(TriInd iT(0), iTnew(0); iT < TriInd(triangles.size()); ++iT)
     {
-        if(removedTriangles.count(iT))
+        if(triIndMap[iT] == noNeighbor)
             continue;
         triIndMap[iT] = iTnew;
         triangles[iTnew] = triangles[iT];
@@ -208,14 +214,8 @@ void Triangulation<T, TNearPointLocator>::removeTriangles(
         NeighborsArr3& nn = t.neighbors;
         for(NeighborsArr3::iterator n = nn.begin(); n != nn.end(); ++n)
         {
-            if(removedTriangles.count(*n))
-            {
-                *n = noNeighbor;
-            }
-            else if(*n != noNeighbor)
-            {
+            if(*n != noNeighbor)
                 *n = triIndMap[*n];
-            }
         }
     }
 }
