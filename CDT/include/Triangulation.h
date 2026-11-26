@@ -970,7 +970,7 @@ private:
     void addNewVertex(const V2d<T>& pos, TriInd iT);
     void insertVertex(VertInd iVert);
     void insertVertex(VertInd iVert, VertInd walkStart);
-    void ensureDelaunayByEdgeFlips(VertInd iV1, std::stack<TriInd>& triStack);
+    void ensureDelaunayByEdgeFlips(VertInd iV1);
     /// Flip fixed edges and return a list of flipped fixed edges
     std::vector<Edge> insertVertex_FlipFixedEdges(VertInd iV1);
 
@@ -1057,10 +1057,10 @@ private:
         const V2d<T>& a,
         const V2d<T>& b,
         T orientationTolerance = T(0)) const;
-    /// Returns indices of three resulting triangles
-    std::stack<TriInd> insertVertexInsideTriangle(VertInd v, TriInd iT);
-    /// Returns indices of four resulting triangles
-    std::stack<TriInd> insertVertexOnEdge(
+    /// Pushes indices of three resulting triangles to m_triStack
+    void insertVertexInsideTriangle(VertInd v, TriInd iT);
+    /// Pushes indices of four resulting triangles to m_triStack
+    void insertVertexOnEdge(
         VertInd v,
         TriInd iT1,
         TriInd iT2,
@@ -1271,6 +1271,7 @@ private:
     IntersectingConstraintEdges::Enum m_intersectingEdgesStrategy;
     T m_minDistToConstraintEdge;
     TriIndVec m_vertTris; /// one triangle adjacent to each vertex
+    TriIndVec m_triStack; /// reused edge-flip stack
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     ICallbackHandler* m_callbackHandler; /// user-provided callback handler
 #endif
