@@ -524,7 +524,6 @@ public:
     typedef std::vector<V2d<T> > V2dVec; ///< Vertices vector
     V2dVec vertices;                     ///< triangulation's vertices
     TriangleVec triangles;               ///< triangulation's triangles
-    EdgeUSet fixedEdges; ///< triangulation's constraints (fixed edges)
 
     /** Stores count of overlapping boundaries for a fixed edge. If no entry is
      * present for an edge: no boundaries overlap.
@@ -860,6 +859,15 @@ public:
      */
     std::vector<LayerDepth> calculateTriangleDepths() const;
 
+    /**
+     * Calculate constraint (fixed) edges from the triangles' fixed flags
+     * @note Only edges of the triangles are returned. To get the dangling
+     * edges, call it before finalizing the triangulation and subtract 3 from
+     * the vertex indices to account for the super-triangle.
+     * @return each fixed edge once, in triangle order
+     */
+    EdgeVec calculateFixedEdges() const;
+
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     /**
      * Set user-provided callback handler
@@ -1038,6 +1046,8 @@ private:
         TriInd& n3,
         TriInd& n4);
     bool isFlipNeeded(
+        TriInd iT,
+        TriInd iTopo,
         VertInd iV1,
         VertInd iV2,
         VertInd iV3,
@@ -1204,6 +1214,9 @@ private:
     void insertVertices_Hilbert(VertInd superGeomVertCount);
     std::pair<TriInd, TriInd> edgeTriangles(VertInd a, VertInd b) const;
     bool hasEdge(VertInd a, VertInd b) const;
+    bool isFixedEdge(const Edge& edge) const;
+    /// Set fixed flags of an existing edge in both its triangles
+    void markFixedEdge(const Edge& edge);
     /// Vertex opposed to a non-fixed edge that lies on it within tolerance
     VertInd opposedVertexOnEdge(const Edge& edge, T tolerance) const;
     bool

@@ -718,8 +718,9 @@ private:
         // constraint edges
         pen.setColor(fixedEdgeColor);
         p.setPen(pen);
-        typedef CDT::EdgeUSet::const_iterator ECit;
-        for(ECit e = m_cdt.fixedEdges.begin(); e != m_cdt.fixedEdges.end(); ++e)
+        typedef CDT::EdgeVec::const_iterator ECit;
+        const CDT::EdgeVec fixedEdges = m_cdt.calculateFixedEdges();
+        for(ECit e = fixedEdges.begin(); e != fixedEdges.end(); ++e)
         {
             const V2d& v1 = m_cdt.vertices[e->v1()];
             const V2d& v2 = m_cdt.vertices[e->v2()];

@@ -202,16 +202,6 @@ void Triangulation<T>::finalizeTriangulation(
     // remove super-triangle
     vertices.erase(vertices.begin(), vertices.begin() + nSuperTriVerts);
     // Edge re-mapping
-    { // fixed edges
-        EdgeUSet updatedFixedEdges;
-        updatedFixedEdges.reserve(fixedEdges.size());
-        typedef CDT::EdgeUSet::const_iterator It;
-        for(It e = fixedEdges.begin(); e != fixedEdges.end(); ++e)
-        {
-            updatedFixedEdges.insert(RemapNoSuperTriangle(*e));
-        }
-        fixedEdges.swap(updatedFixedEdges);
-    }
     { // overlap count
         unordered_map<Edge, BoundaryOverlapCount> updatedOverlapCount;
         updatedOverlapCount.reserve(overlapCount.size());
@@ -266,8 +256,7 @@ Triangulation<T>::growToBoundary(std::stack<TriInd> seeds) const
         const Triangle& t = triangles[iT];
         for(Index i(0); i < Index(3); ++i)
         {
-            const Edge opEdge(t.vertices[ccw(i)], t.vertices[cw(i)]);
-            if(fixedEdges.count(opEdge))
+            if(t.isEdgeFixed(opoNbr(i)))
                 continue;
             const TriInd iN = t.neighbors[opoNbr(i)];
             if(iN != noNeighbor && !traversed[iN])
@@ -321,10 +310,10 @@ void Triangulation<T>::conformToEdges(const std::vector<Edge>& edges)
 template <typename T>
 void Triangulation<T>::fixEdge(const Edge& edge)
 {
-    if(!fixedEdges.insert(edge).second)
-    {
+    if(isFixedEdge(edge))
         ++overlapCount[edge]; // if edge is already fixed increment the counter
-    }
+    else
+        markFixedEdge(edge);
 }
 
 namespace detail
@@ -364,10 +353,6 @@ void Triangulation<T>::splitFixedEdge(
     // split constraint (fixed) edge that already exists in triangulation
     const Edge half1(edge.v1(), iSplitVert);
     const Edge half2(iSplitVert, edge.v2());
-    // remove the edge that and add its halves
-    fixedEdges.erase(edge);
-    fixEdge(half1);
-    fixEdge(half2);
     // maintain overlaps
     typedef unordered_map<Edge, BoundaryOverlapCount>::const_iterator It;
     const It overlapIt = overlapCount.find(edge);
@@ -412,7 +397,7 @@ VertInd Triangulation<T>::addSplitEdgeVertex(
 #endif
 
     insertVertexOnEdge(iSplitVert, iT, iTopo);
-    // before the flips: isFlipNeeded needs the halves to be fixed
+    // before the flips: isFlipNeeded needs the halves' original edge
     splitFixedEdge(edge, iSplitVert);
     ensureDelaunayByEdgeFlips(iSplitVert);
     return iSplitVert;
@@ -594,11 +579,13 @@ void Triangulation<T>::insertEdgeIteration(
         const TriInd iTopo = opposedTriangle(t, iV);
         const Triangle& tOpo = triangleAt(iTopo);
         const VertInd iVopo = opposedVertex(tOpo, iT);
+        const bool crossesFixed =
+            t.isEdgeFixed(edgeNeighborInd(t.vertices, iVL, iVR));
 
         switch(m_intersectingEdgesStrategy)
         {
         case IntersectingConstraintEdges::NotAllowed:
-            if(fixedEdges.count(Edge(iVL, iVR)))
+            if(crossesFixed)
                 handleException(IntersectingConstraintsError(
                     originalInputEdge(originalEdge),
                     originalInputEdge(Edge(iVL, iVR)),
@@ -606,7 +593,7 @@ void Triangulation<T>::insertEdgeIteration(
             break;
         case IntersectingConstraintEdges::TryResolve:
         {
-            if(!fixedEdges.count(Edge(iVL, iVR)))
+            if(!crossesFixed)
                 break;
             // split edge at the intersection of two constraint edges
             const V2d<T> newV = detail::intersectionPosition(
@@ -630,7 +617,7 @@ void Triangulation<T>::insertEdgeIteration(
             return;
         }
         case IntersectingConstraintEdges::DontCheck:
-            assert(!fixedEdges.count(Edge(iVL, iVR)));
+            assert(!crossesFixed);
             break;
         }
 
@@ -676,6 +663,20 @@ void Triangulation<T>::insertEdgeIteration(
     if(m_vertTris[iB] == intersected.back())
         pivotVertexTriangleCW(iB);
 
+    // intersected triangles are re-used: clear their flags, re-mark fixed edges
+    EdgeVec fixedOuterEdges;
+    for(TriIndVec::const_iterator it = intersected.begin();
+        it != intersected.end();
+        ++it)
+    {
+        Triangle& tr = triangles[*it];
+        for(Index i(0); i < Index(3); ++i)
+            if(tr.isEdgeFixed(i))
+                fixedOuterEdges.push_back(
+                    Edge(tr.vertices[i], tr.vertices[ccw(i)]));
+        tr.unfixEdges();
+    }
+
     {
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
         if(m_callbackHandler)
@@ -702,6 +703,10 @@ void Triangulation<T>::insertEdgeIteration(
             polyR, outerTris, iTR, iTL, intersected, tppIterations);
         assert(intersected.empty());
     }
+    for(EdgeVec::const_iterator it = fixedOuterEdges.begin();
+        it != fixedOuterEdges.end();
+        ++it)
+        markFixedEdge(*it);
 
     if(iB != edge.v2()) // encountered point on the edge
     {
@@ -811,11 +816,13 @@ void Triangulation<T>::conformToEdgeIteration(
         const Triangle& tOpo = triangleAt(iTopo);
         const VertInd iVopo = opposedVertex(tOpo, iT);
         const V2d<T> vOpo = vertices[iVopo];
+        const bool crossesFixed =
+            t.isEdgeFixed(edgeNeighborInd(t.vertices, iVleft, iVright));
 
         switch(m_intersectingEdgesStrategy)
         {
         case IntersectingConstraintEdges::NotAllowed:
-            if(fixedEdges.count(Edge(iVleft, iVright)))
+            if(crossesFixed)
                 handleException(IntersectingConstraintsError(
                     originalInputEdge(edge),
                     originalInputEdge(Edge(iVleft, iVright)),
@@ -823,7 +830,7 @@ void Triangulation<T>::conformToEdgeIteration(
             break;
         case IntersectingConstraintEdges::TryResolve:
         {
-            if(!fixedEdges.count(Edge(iVleft, iVright)))
+            if(!crossesFixed)
                 break;
             // split edge at the intersection of two constraint edges
             const V2d<T> newV = detail::intersectionPosition(
@@ -855,7 +862,7 @@ void Triangulation<T>::conformToEdgeIteration(
             return;
         }
         case IntersectingConstraintEdges::DontCheck:
-            assert(!fixedEdges.count(Edge(iVleft, iVright)));
+            assert(!crossesFixed);
             break;
         }
 
@@ -922,7 +929,6 @@ void Triangulation<T>::conformToEdgeIteration(
         ++it)
     {
         const Edge& flippedFixedEdge = *it;
-        fixedEdges.erase(flippedFixedEdge);
 
         BoundaryOverlapCount prevOverlaps = 0;
         const unordered_map<Edge, BoundaryOverlapCount>::const_iterator
@@ -1119,15 +1125,13 @@ std::vector<Edge> Triangulation<T>::insertVertex_FlipFixedEdges(
         m_triStack.pop_back();
 
         edgeFlipInfo(iT, iV1, iTopo, iV2, iV3, iV4, n1, n2, n3, n4);
-        if(iTopo != noNeighbor && isFlipNeeded(iV1, iV2, iV3, iV4, true))
+        if(iTopo != noNeighbor &&
+           isFlipNeeded(iT, iTopo, iV1, iV2, iV3, iV4, true))
         {
             // if flipped edge is fixed, remember it
-            const Edge flippedEdge(iV2, iV4);
-            if(!fixedEdges.empty() &&
-               fixedEdges.find(flippedEdge) != fixedEdges.end())
-            {
-                flippedFixedEdges.push_back(flippedEdge);
-            }
+            const Triangle& t = triangles[iT];
+            if(t.isEdgeFixed(edgeNeighborInd(t.vertices, iV2, iV4)))
+                flippedFixedEdges.push_back(Edge(iV2, iV4));
 
             flipEdge(iT, iTopo, iV1, iV2, iV3, iV4, n1, n2, n3, n4);
             m_triStack.push_back(iT);
@@ -1169,7 +1173,7 @@ void Triangulation<T>::ensureDelaunayByEdgeFlips(const VertInd iV1)
         m_triStack.pop_back();
 
         edgeFlipInfo(iT, iV1, iTopo, iV2, iV3, iV4, n1, n2, n3, n4);
-        if(iTopo != noNeighbor && isFlipNeeded(iV1, iV2, iV3, iV4))
+        if(iTopo != noNeighbor && isFlipNeeded(iT, iTopo, iV1, iV2, iV3, iV4))
         {
             flipEdge(iT, iTopo, iV1, iV2, iV3, iV4, n1, n2, n3, n4);
             m_triStack.push_back(iT);
@@ -1260,8 +1264,6 @@ void Triangulation<T>::edgeFlipInfo(
 template <typename T>
 bool Triangulation<T>::isSameOriginalEdge(const Edge& e1, const Edge& e2) const
 {
-    if(!fixedEdges.count(e1) || !fixedEdges.count(e2))
-        return false;
     typedef unordered_map<Edge, EdgeVec>::const_iterator It;
     const It it1 = pieceToOriginals.find(e1);
     const It it2 = pieceToOriginals.find(e2);
@@ -1294,17 +1296,24 @@ bool Triangulation<T>::isSameOriginalEdge(const Edge& e1, const Edge& e2) const
  */
 template <typename T>
 bool Triangulation<T>::isFlipNeeded(
+    const TriInd iT,
+    const TriInd iTopo,
     const VertInd iV1,
     const VertInd iV2,
     const VertInd iV3,
     const VertInd iV4,
     const bool doFlipFixedEdges) const
 {
-    if(!doFlipFixedEdges && fixedEdges.count(Edge(iV2, iV4)))
+    const Triangle& t = triangles[iT];       // v1, v2, v4
+    const Triangle& tOpo = triangles[iTopo]; // v3, v4, v2
+    const Index i1 = vertexInd(t.vertices, iV1);
+    const Index i3 = vertexInd(tOpo.vertices, iV3);
+    if(!doFlipFixedEdges && t.isEdgeFixed(ccw(i1)))
         return false; // flip not needed if the original edge is fixed
     // the flip would make a triangle out of two pieces of one input edge
-    if(!fixedEdges.empty() &&
-       (isSameOriginalEdge(Edge(iV1, iV2), Edge(iV2, iV3)) ||
+    if((t.isEdgeFixed(i1) && tOpo.isEdgeFixed(cw(i3)) &&
+        isSameOriginalEdge(Edge(iV1, iV2), Edge(iV2, iV3))) ||
+       (tOpo.isEdgeFixed(i3) && t.isEdgeFixed(cw(i1)) &&
         isSameOriginalEdge(Edge(iV3, iV4), Edge(iV4, iV1))))
         return false;
     const V2d<T>& v1 = vertices[iV1];
@@ -1364,15 +1373,8 @@ bool Triangulation<T>::isFlipNeeded(
 template <typename T>
 void Triangulation<T>::flipEdge(const TriInd iT, const TriInd iTopo)
 {
-#ifdef CDT_ENABLE_CALLBACK_HANDLER
-    if(m_callbackHandler)
-    {
-        m_callbackHandler->onFlipEdge(iT, iTopo);
-    }
-#endif
-
-    Triangle& t = triangles[iT];
-    Triangle& tOpo = triangles[iTopo];
+    const Triangle& t = triangles[iT];
+    const Triangle& tOpo = triangles[iTopo];
     const array<TriInd, 3>& triNs = t.neighbors;
     const array<TriInd, 3>& triOpoNs = tOpo.neighbors;
     const array<VertInd, 3>& triVs = t.vertices;
@@ -1388,20 +1390,7 @@ void Triangulation<T>::flipEdge(const TriInd iT, const TriInd iTopo)
     const VertInd v4 = triOpoVs[ccw(i)];
     const TriInd n4 = triOpoNs[i];
     const TriInd n2 = triOpoNs[cw(i)];
-    // change vertices and neighbors
-    t = Triangle(arr3(v4, v1, v3), arr3(n3, iTopo, n4));
-    tOpo = Triangle(arr3(v2, v3, v1), arr3(n2, iT, n1));
-    // adjust neighboring triangles and vertices
-    changeNeighbor(n1, iT, iTopo);
-    changeNeighbor(n4, iTopo, iT);
-    // only adjust adjacent triangles if triangulation is not finalized:
-    // can happen when called from outside on an already finalized
-    // triangulation
-    if(!isFinalized())
-    {
-        setAdjacentTriangle(v4, iT);
-        setAdjacentTriangle(v2, iTopo);
-    }
+    flipEdge(iT, iTopo, v1, v2, v3, v4, n1, n2, n3, n4);
 }
 
 template <typename T>
@@ -1454,9 +1443,7 @@ bool Triangulation<T>::isSmallestAngleFixed(const Triangle& tri) const
             iApex = i;
         }
     }
-    const VertInd apex = tri.vertices[iApex];
-    return fixedEdges.count(Edge(apex, tri.vertices[ccw(iApex)])) &&
-           fixedEdges.count(Edge(apex, tri.vertices[cw(iApex)]));
+    return tri.isEdgeFixed(iApex) && tri.isEdgeFixed(cw(iApex));
 }
 
 template <typename T>
@@ -1488,8 +1475,9 @@ EdgeVec Triangulation<T>::findEncroachedFixedEdges() const
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
 
     // Search in all fixed edges to find encroached edges
+    const EdgeVec fixedEdges = calculateFixedEdges();
     EdgeVec encroachedEdges;
-    typedef EdgeUSet::const_iterator Iter;
+    typedef EdgeVec::const_iterator Iter;
     for(Iter it = fixedEdges.begin(); it != fixedEdges.end(); ++it)
     {
         const Edge edge = *it;
@@ -1498,8 +1486,7 @@ EdgeVec Triangulation<T>::findEncroachedFixedEdges() const
             encroachedEdges.push_back(edge);
         }
     }
-    // fixedEdges is a hash set: its iteration order is platform-dependent,
-    // so sort to keep refinement output deterministic
+    // sort: refinement output must not depend on triangle order
     std::sort(encroachedEdges.begin(), encroachedEdges.end());
     return encroachedEdges;
 }
@@ -1545,9 +1532,9 @@ Triangulation<T>::edgesEncroachedBy(const V2d<T>& v, const TriInd iT) const
         toTraverse.pop();
         for(Index i(0); i < Index(3); ++i)
         {
-            const Edge opEdge(t.vertices[ccw(i)], t.vertices[cw(i)]);
-            if(fixedEdges.count(opEdge))
+            if(t.isEdgeFixed(opoNbr(i)))
             {
+                const Edge opEdge(t.vertices[ccw(i)], t.vertices[cw(i)]);
                 // both edge's triangles can be reached: avoid duplicate edges
                 if(isEdgeEncroachedBy(opEdge, v))
                     detail::insert_unique(encroachedEdges, opEdge);
@@ -1588,10 +1575,8 @@ TriIndVec Triangulation<T>::resolveEncroachedEdges(
     {
         const Edge edge = encroachedEdges.front();
         encroachedEdges.pop();
-        if(fixedEdges.find(edge) == fixedEdges.end())
-        {
+        if(!isFixedEdge(edge))
             continue;
-        }
         // give up on already-too-short edges rather than split forever
         if(distance(vertices[edge.v1()], vertices[edge.v2()]) <= minEdgeLength)
         {
@@ -1621,9 +1606,9 @@ TriIndVec Triangulation<T>::resolveEncroachedEdges(
             }
             for(Index i(0); i < Index(3); ++i)
             {
-                const Edge triEdge(t.vertices[i], t.vertices[cw(i)]);
-                if(fixedEdges.find(triEdge) == fixedEdges.end())
+                if(!t.isEdgeFixed(cw(i)))
                     continue;
+                const Edge triEdge(t.vertices[i], t.vertices[cw(i)]);
                 if(isEdgeEncroached(triEdge))
                 {
                     encroachedEdges.push(triEdge);
@@ -1731,9 +1716,20 @@ void Triangulation<T>::flipEdge(
     }
 #endif
 
-    // change vertices and neighbors
-    triangles[iT] = Triangle(arr3(v4, v1, v3), arr3(n3, iTopo, n4));
-    triangles[iTopo] = Triangle(arr3(v2, v3, v1), arr3(n2, iT, n1));
+    // fixedAB: edge vA-vB is fixed
+    const Triangle& t = triangles[iT];       // v1, v2, v4
+    const Triangle& tOpo = triangles[iTopo]; // v3, v4, v2
+    const Index i1 = vertexInd(t.vertices, v1);
+    const Index i3 = vertexInd(tOpo.vertices, v3);
+    const bool fixed12 = t.isEdgeFixed(i1);
+    const bool fixed41 = t.isEdgeFixed(cw(i1));
+    const bool fixed34 = tOpo.isEdgeFixed(i3);
+    const bool fixed23 = tOpo.isEdgeFixed(cw(i3));
+    // change vertices and neighbors; the new edge v1-v3 is not fixed
+    triangles[iT] = Triangle(
+        arr3(v4, v1, v3), arr3(n3, iTopo, n4), arr3(fixed41, false, fixed34));
+    triangles[iTopo] = Triangle(
+        arr3(v2, v3, v1), arr3(n2, iT, n1), arr3(fixed23, false, fixed12));
     // adjust neighboring triangles and vertices
     changeNeighbor(n1, iT, iTopo);
     changeNeighbor(n4, iTopo, iT);
@@ -1781,11 +1777,18 @@ void Triangulation<T>::insertVertexInsideTriangle(VertInd v, TriInd iT)
     const array<TriInd, 3> nn = t.neighbors;
     const VertInd v1 = vv[0], v2 = vv[1], v3 = vv[2];
     const TriInd n1 = nn[0], n2 = nn[1], n3 = nn[2];
+    // fixedAB: edge vA-vB is fixed
+    const bool fixed12 = t.isEdgeFixed(Index(0));
+    const bool fixed23 = t.isEdgeFixed(Index(1));
+    const bool fixed31 = t.isEdgeFixed(Index(2));
     // make two new triangles and convert current triangle to 3rd new
     // triangle
-    triangles[iNewT1] = Triangle(arr3(v2, v3, v), arr3(n2, iNewT2, iT));
-    triangles[iNewT2] = Triangle(arr3(v3, v1, v), arr3(n3, iT, iNewT1));
-    t = Triangle(arr3(v1, v2, v), arr3(n1, iNewT1, iNewT2));
+    triangles[iNewT1] = Triangle(
+        arr3(v2, v3, v), arr3(n2, iNewT2, iT), arr3(fixed23, false, false));
+    triangles[iNewT2] = Triangle(
+        arr3(v3, v1, v), arr3(n3, iT, iNewT1), arr3(fixed31, false, false));
+    t = Triangle(
+        arr3(v1, v2, v), arr3(n1, iNewT1, iNewT2), arr3(fixed12, false, false));
     // adjust adjacent triangles
     setAdjacentTriangle(v, iT);
     setAdjacentTriangle(v3, iNewT1);
@@ -1834,16 +1837,34 @@ void Triangulation<T>::insertVertexOnEdge(
     const VertInd v2 = t1.vertices[ccw(i)];
     const TriInd n1 = t1.neighbors[i];
     const TriInd n4 = t1.neighbors[cw(i)];
+    // fixedAB: edge vA-vB is fixed; halves of a fixed edge are fixed
+    const bool fixed12 = t1.isEdgeFixed(i);
+    const bool fixed41 = t1.isEdgeFixed(cw(i));
+    const bool fixedSplit = t1.isEdgeFixed(ccw(i));
     i = opposedVertexInd(t2.neighbors, iT1);
     const VertInd v3 = t2.vertices[i];
     const VertInd v4 = t2.vertices[ccw(i)];
     const TriInd n3 = t2.neighbors[i];
     const TriInd n2 = t2.neighbors[cw(i)];
+    const bool fixed34 = t2.isEdgeFixed(i);
+    const bool fixed23 = t2.isEdgeFixed(cw(i));
     // add new triangles and change existing ones
-    t1 = Triangle(arr3(v, v1, v2), arr3(iTnew1, n1, iT2));
-    t2 = Triangle(arr3(v, v2, v3), arr3(iT1, n2, iTnew2));
-    triangles[iTnew1] = Triangle(arr3(v, v4, v1), arr3(iTnew2, n4, iT1));
-    triangles[iTnew2] = Triangle(arr3(v, v3, v4), arr3(iT2, n3, iTnew1));
+    t1 = Triangle(
+        arr3(v, v1, v2),
+        arr3(iTnew1, n1, iT2),
+        arr3(false, fixed12, fixedSplit));
+    t2 = Triangle(
+        arr3(v, v2, v3),
+        arr3(iT1, n2, iTnew2),
+        arr3(fixedSplit, fixed23, false));
+    triangles[iTnew1] = Triangle(
+        arr3(v, v4, v1),
+        arr3(iTnew2, n4, iT1),
+        arr3(fixedSplit, fixed41, false));
+    triangles[iTnew2] = Triangle(
+        arr3(v, v3, v4),
+        arr3(iT2, n3, iTnew1),
+        arr3(false, fixed34, fixedSplit));
     // adjust adjacent triangles
     setAdjacentTriangle(v, iT1);
     setAdjacentTriangle(v4, iTnew1);
@@ -1851,12 +1872,8 @@ void Triangulation<T>::insertVertexOnEdge(
     changeNeighbor(n4, iT1, iTnew1);
     changeNeighbor(n3, iT2, iTnew2);
     // properly handle the case when the split edge is a fixed edge
-    if(doHandleFixedSplitEdge)
-    {
-        const Edge sharedEdge(v2, v4);
-        if(fixedEdges.count(sharedEdge))
-            splitFixedEdge(sharedEdge, v);
-    }
+    if(doHandleFixedSplitEdge && fixedSplit)
+        splitFixedEdge(Edge(v2, v4), v);
     m_triStack.push_back(iT1);
     m_triStack.push_back(iTnew2);
     m_triStack.push_back(iT2);
@@ -2165,9 +2182,9 @@ void Triangulation<T>::peelLayer(
             const TriInd iN = t.neighbors[opoNbr(i)];
             if(iN == noNeighbor || triDepths[iN] <= layerDepth)
                 continue;
-            const Edge opEdge(t.vertices[ccw(i)], t.vertices[cw(i)]);
-            if(fixedEdges.count(opEdge))
+            if(t.isEdgeFixed(opoNbr(i)))
             {
+                const Edge opEdge(t.vertices[ccw(i)], t.vertices[cw(i)]);
                 const unordered_map<Edge, LayerDepth>::const_iterator cit =
                     overlapCount.find(opEdge);
                 const LayerDepth triDepth = cit == overlapCount.end()
@@ -2260,10 +2277,46 @@ bool Triangulation<T>::hasEdge(const VertInd a, const VertInd b) const
 }
 
 template <typename T>
+bool Triangulation<T>::isFixedEdge(const Edge& edge) const
+{
+    const TriInd iT = edgeTriangles(edge.v1(), edge.v2()).first;
+    if(iT == noNeighbor)
+        return false;
+    const Triangle& t = triangles[iT];
+    return t.isEdgeFixed(vertexInd(t.vertices, edge.v1()));
+}
+
+template <typename T>
+void Triangulation<T>::markFixedEdge(const Edge& edge)
+{
+    const std::pair<TriInd, TriInd> tt = edgeTriangles(edge.v1(), edge.v2());
+    Triangle& t = triangles[tt.first];
+    Triangle& tOpo = triangles[tt.second];
+    t.fixEdge(vertexInd(t.vertices, edge.v1()));
+    tOpo.fixEdge(vertexInd(tOpo.vertices, edge.v2()));
+}
+
+template <typename T>
+EdgeVec Triangulation<T>::calculateFixedEdges() const
+{
+    EdgeVec fixedEdges;
+    typedef TriangleVec::const_iterator It;
+    for(It t = triangles.begin(); t != triangles.end(); ++t)
+        for(Index i(0); i < Index(3); ++i)
+        {
+            const VertInd a = t->vertices[i], b = t->vertices[ccw(i)];
+            // each edge once: from the side where a < b, or its only side
+            if(t->isEdgeFixed(i) && (a < b || t->neighbors[i] == noNeighbor))
+                fixedEdges.push_back(Edge(a, b));
+        }
+    return fixedEdges;
+}
+
+template <typename T>
 VertInd
 Triangulation<T>::opposedVertexOnEdge(const Edge& edge, const T tolerance) const
 {
-    if(fixedEdges.count(edge))
+    if(isFixedEdge(edge))
         return noVertex;
     const V2d<T>& a = vertices[edge.v1()];
     const V2d<T>& b = vertices[edge.v2()];
@@ -2304,7 +2357,8 @@ bool Triangulation<T>::hasAnotherFixedEdgeAtSmallAngle(
         VertInd iV;
         tie(iTNext, iV) = t.next(v);
         const Edge candidate(v, iV);
-        if(candidate != excludeEdge && fixedEdges.count(candidate) &&
+        if(candidate != excludeEdge &&
+           t.isEdgeFixed(vertexInd(t.vertices, v)) &&
            detail::isAngleAtApexSmall(
                vertices[v], vertices[iVOther], vertices[iV]))
         {

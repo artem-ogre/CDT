@@ -271,6 +271,7 @@ const static VertInd noVertex(invalidIndexSizeType);
 typedef std::vector<TriInd> TriIndVec;  ///< Vector of triangle indices
 typedef array<VertInd, 3> VerticesArr3; ///< array of three vertex indices
 typedef array<TriInd, 3> NeighborsArr3; ///< array of three neighbors
+typedef array<bool, 3> FixedEdgesArr3;  ///< is each of three edges fixed
 
 /// 2D bounding box
 template <typename T>
@@ -413,20 +414,46 @@ typedef unordered_map<TriInd, TriInd> TriIndUMap; ///< Triangle hash map
  */
 struct CDT_EXPORT Triangle
 {
-    VerticesArr3 vertices;   ///< triangle's three vertices
-    NeighborsArr3 neighbors; ///< triangle's three neighbors
+    VerticesArr3 vertices;           ///< triangle's three vertices
+    NeighborsArr3 neighbors;         ///< triangle's three neighbors
+    unsigned char fixedEdgeBitFlags; ///< triangle's fixed edges (bit flags)
 
     /// Triangle with no vertices and no neighbors
     Triangle()
         : vertices(arr3(noVertex))
         , neighbors(arr3(noNeighbor))
+        , fixedEdgeBitFlags(0)
     {}
 
-    /// Triangle with given vertices and neighbors
-    Triangle(const VerticesArr3& vertices, const NeighborsArr3& neighbors)
+    /// Triangle with given vertices, neighbors, and fixed edges
+    Triangle(
+        const VerticesArr3& vertices,
+        const NeighborsArr3& neighbors,
+        const FixedEdgesArr3& fixedEdges = arr3(false))
         : vertices(vertices)
         , neighbors(neighbors)
+        , fixedEdgeBitFlags(
+              static_cast<unsigned char>(
+                  fixedEdges[0] | fixedEdges[1] << 1 | fixedEdges[2] << 2))
     {}
+
+    /// Check if edge shared with i-th neighbor is fixed
+    bool isEdgeFixed(const Index i) const
+    {
+        return (fixedEdgeBitFlags >> i) & 1;
+    }
+
+    /// Mark edge shared with i-th neighbor as fixed
+    void fixEdge(const Index i)
+    {
+        fixedEdgeBitFlags |= static_cast<unsigned char>(1 << i);
+    }
+
+    /// Mark all edges as not fixed
+    void unfixEdges()
+    {
+        fixedEdgeBitFlags = 0;
+    }
 
     /// Next triangle adjacent to a vertex (clockwise)
     /// @returns pair of next triangle and the other vertex of a common edge
