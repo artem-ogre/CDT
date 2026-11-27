@@ -77,6 +77,11 @@ operator<<(std::ostream& o, const std::vector<Edge>& edges)
     return o;
 }
 
+bool containsEdge(const EdgeVec& edges, const Edge& e)
+{
+    return std::find(edges.begin(), edges.end(), e) != edges.end();
+}
+
 [[maybe_unused]] std::vector<Edge> sortedEdges(const EdgeUSet& edges)
 {
     std::vector<Edge> out(edges.begin(), edges.end());
@@ -185,7 +190,7 @@ TEMPLATE_LIST_TEST_CASE("Triangulation Tests", "", CoordTypes)
     cdt.insertVertices(Vertices<TestType>{{0, 0}, {1, 1}, {3, 1}, {3, 0}});
     REQUIRE(CDT::verifyTopology(cdt));
     REQUIRE(cdt.vertices.size() == std::size_t(4 + 3));
-    REQUIRE(cdt.fixedEdges.size() == std::size_t(0));
+    REQUIRE(cdt.calculateFixedEdges().size() == std::size_t(0));
     REQUIRE(cdt.triangles.size() == std::size_t(9));
     SECTION("Edges have indices offsetted by 3 because of super-triangle")
     {
@@ -208,9 +213,9 @@ TEMPLATE_LIST_TEST_CASE("Triangulation Tests", "", CoordTypes)
         cdt.eraseSuperTriangle();
         REQUIRE(CDT::verifyTopology(cdt));
         REQUIRE(cdt.vertices.size() == std::size_t(4));
-        REQUIRE(cdt.fixedEdges.size() == std::size_t(1));
+        REQUIRE(cdt.calculateFixedEdges().size() == std::size_t(1));
         REQUIRE(cdt.triangles.size() == std::size_t(2));
-        REQUIRE(cdt.fixedEdges.count(constraintEdge));
+        REQUIRE(containsEdge(cdt.calculateFixedEdges(), constraintEdge));
         const auto edges = extractAllEdges(cdt);
         REQUIRE(edges.count(constraintEdge));
     }
@@ -264,7 +269,6 @@ struct TriangulationTopo
     template <typename T>
     TriangulationTopo(const Triangulation<T>& cdt)
         : triangles(cdt.triangles)
-        , fixedEdges(cdt.fixedEdges.begin(), cdt.fixedEdges.end())
         , overlapCount(cdt.overlapCount.begin(), cdt.overlapCount.end())
         , pieceToOriginals(
               cdt.pieceToOriginals.begin(),
@@ -274,6 +278,7 @@ struct TriangulationTopo
         {
             t = makeSmallestIndexFirst(t);
         }
+        fixedEdges = cdt.calculateFixedEdges();
         std::sort(fixedEdges.begin(), fixedEdges.end());
         const auto sortMapping =
             sort_mapping(triangles.begin(), triangles.end());
@@ -1215,7 +1220,7 @@ TEST_CASE("Callbacks test: refinement inserts no encroaching circumcenter")
                 return;
             ++circumcenters;
             const V2d<double>& v = cdt->vertices[iV];
-            for(const Edge& e : cdt->fixedEdges)
+            for(const Edge& e : cdt->calculateFixedEdges())
             {
                 const V2d<double>& start = cdt->vertices[e.v1()];
                 const V2d<double>& end = cdt->vertices[e.v2()];
@@ -1271,7 +1276,7 @@ TEST_CASE(
                 return;
             ++circumcenters;
             const V2d<double>& v = cdt->vertices[iV];
-            for(const Edge& e : cdt->fixedEdges)
+            for(const Edge& e : cdt->calculateFixedEdges())
             {
                 const V2d<double>& start = cdt->vertices[e.v1()];
                 const V2d<double>& end = cdt->vertices[e.v2()];
@@ -1341,13 +1346,14 @@ TEST_CASE("Regression test #204: inserting vertex on fixed edge", "")
     REQUIRE(CDT::verifyTopology(cdt));
     cdt.eraseSuperTriangle();
     REQUIRE(cdt.triangles.size() == std::size_t(2));
-    REQUIRE(cdt.fixedEdges.size() == std::size_t(3));
+    REQUIRE(cdt.calculateFixedEdges().size() == std::size_t(3));
     const Edge e01(VertInd(0), VertInd(1));
     const Edge e02(VertInd(0), VertInd(2));
     const Edge e12(VertInd(1), VertInd(2));
-    REQUIRE(cdt.fixedEdges.count(e02));
-    REQUIRE(cdt.fixedEdges.count(e12));
-    REQUIRE(cdt.fixedEdges.count(Edge(VertInd(2), VertInd(3))));
+    REQUIRE(containsEdge(cdt.calculateFixedEdges(), e02));
+    REQUIRE(containsEdge(cdt.calculateFixedEdges(), e12));
+    REQUIRE(
+        containsEdge(cdt.calculateFixedEdges(), Edge(VertInd(2), VertInd(3))));
 
     REQUIRE(cdt.pieceToOriginals.at(e02).size() == 1);
     REQUIRE(cdt.pieceToOriginals.at(e12).size() == 1);
@@ -1453,8 +1459,10 @@ TEST_CASE("Regression test #230: vertex near existing constraint edge", "")
     isConforming ? cdt.conformToEdges(in.second) : cdt.insertEdges(in.second);
     cdt.eraseOuterTrianglesAndHoles();
     REQUIRE(cdt.triangles.size() == 3);
-    REQUIRE(cdt.fixedEdges.count(Edge(VertInd(0), VertInd(3))));
-    REQUIRE(cdt.fixedEdges.count(Edge(VertInd(1), VertInd(3))));
+    REQUIRE(
+        containsEdge(cdt.calculateFixedEdges(), Edge(VertInd(0), VertInd(3))));
+    REQUIRE(
+        containsEdge(cdt.calculateFixedEdges(), Edge(VertInd(1), VertInd(3))));
 }
 
 TEST_CASE("Regression test #235: no cluster of tiny refined triangles", "")
@@ -1538,8 +1546,9 @@ TEST_CASE("Vertex near existing edge but outside its diametral circle", "")
     cdt.insertVertices(vertices);
     isConforming ? cdt.conformToEdges(edges) : cdt.insertEdges(edges);
     cdt.eraseSuperTriangle();
-    REQUIRE(cdt.fixedEdges.size() == 1);
-    REQUIRE(cdt.fixedEdges.count(Edge(VertInd(0), VertInd(1))));
+    REQUIRE(cdt.calculateFixedEdges().size() == 1);
+    REQUIRE(
+        containsEdge(cdt.calculateFixedEdges(), Edge(VertInd(0), VertInd(1))));
 }
 
 TEST_CASE("Ruppert refinement achieves the requested minimum angle", "")
@@ -1776,7 +1785,7 @@ TEST_CASE(
 
     const VertInd corner(3);
     std::vector<double> subsegmentLengths;
-    for(const Edge& e : cdt.fixedEdges)
+    for(const Edge& e : cdt.calculateFixedEdges())
     {
         if(e.v1() != corner && e.v2() != corner)
             continue;
@@ -1983,7 +1992,7 @@ static std::size_t countFlatTriangles(const Triangulation<double>& cdt)
         {
             const Edge e1(t.vertices[i], t.vertices[ccw(i)]);
             const Edge e2(t.vertices[i], t.vertices[cw(i)]);
-            if(cdt.fixedEdges.count(e1) && cdt.fixedEdges.count(e2) &&
+            if(t.isEdgeFixed(i) && t.isEdgeFixed(cw(i)) &&
                originalOf(e1) == originalOf(e2))
             {
                 ++count;

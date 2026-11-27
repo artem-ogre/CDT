@@ -239,7 +239,7 @@ cdt.insertVertices(/* points */);
 cdt.eraseSuperTriangle();
 /* access triangles */ = cdt.triangles;
 /* access vertices */ = cdt.vertices;
-/* access boundary (fixed) edges */ = cdt.fixedEdges;
+/* calculate boundary (fixed) edges */ = cdt.calculateFixedEdges();
 /* calculate all edges (on demand) */ = CDT::extractEdgesFromTriangles(cdt.triangles);
 ```
 
@@ -254,7 +254,7 @@ cdt.insertEdges(/* boundary edges */);
 cdt.eraseOuterTrianglesAndHoles();
 /* access triangles */ = cdt.triangles;
 /* access vertices */ = cdt.vertices;
-/* access boundary (fixed) edges */ = cdt.fixedEdges;
+/* calculate boundary (fixed) edges */ = cdt.calculateFixedEdges();
 /* calculate all edges (on demand) */ = CDT::extractEdgesFromTriangles(cdt.triangles);
 ```
 
