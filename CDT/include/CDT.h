@@ -281,6 +281,24 @@ struct hash<CDT::V2d<T> >
 namespace CDT
 {
 
+namespace detail
+{
+template <typename T>
+struct LessPosThenIndex
+{
+    bool operator()(
+        const std::pair<V2d<T>, std::size_t>& a,
+        const std::pair<V2d<T>, std::size_t>& b) const
+    {
+        if(a.first.x != b.first.x)
+            return a.first.x < b.first.x;
+        if(a.first.y != b.first.y)
+            return a.first.y < b.first.y;
+        return a.second < b.second;
+    }
+};
+} // namespace detail
+
 //-----
 // API
 //-----
@@ -295,23 +313,32 @@ DuplicatesInfo FindDuplicates(
     TGetVertexCoordX getX,
     TGetVertexCoordY getY)
 {
-    typedef unordered_map<V2d<T>, std::size_t> PosToIndex;
-    PosToIndex uniqueVerts;
+    typedef std::pair<V2d<T>, std::size_t> PosIndex;
     const std::size_t verticesSize = std::distance(first, last);
+    std::vector<PosIndex> sorted;
+    sorted.reserve(verticesSize);
     DuplicatesInfo di = {
         std::vector<std::size_t>(verticesSize), std::vector<std::size_t>()};
-    for(std::size_t iIn = 0, iOut = iIn; iIn < verticesSize; ++iIn, ++first)
+    for(std::size_t i = 0; i < verticesSize; ++i, ++first)
     {
-        typename PosToIndex::const_iterator it;
-        bool isUnique;
-        tie(it, isUnique) = uniqueVerts.insert(
-            std::make_pair(V2d<T>(getX(*first), getY(*first)), iOut));
-        if(isUnique)
+        di.mapping[i] = i;
+        const V2d<T> pos(getX(*first), getY(*first));
+        if(pos.x == pos.x && pos.y == pos.y) // NaN is never a duplicate
+            sorted.push_back(std::make_pair(pos, i));
+    }
+    std::sort(sorted.begin(), sorted.end(), detail::LessPosThenIndex<T>());
+    for(std::size_t i = 1; i < sorted.size(); ++i)
+        if(sorted[i].first == sorted[i - 1].first)
+            di.mapping[sorted[i].second] = di.mapping[sorted[i - 1].second];
+    for(std::size_t iIn = 0, iOut = 0; iIn < verticesSize; ++iIn)
+    {
+        const std::size_t iFirst = di.mapping[iIn];
+        if(iFirst == iIn)
         {
             di.mapping[iIn] = iOut++;
             continue;
         }
-        di.mapping[iIn] = it->second; // found a duplicate
+        di.mapping[iIn] = di.mapping[iFirst]; // found a duplicate
         di.duplicates.push_back(iIn);
     }
     return di;
