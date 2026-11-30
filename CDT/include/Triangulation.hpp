@@ -462,14 +462,6 @@ const Triangle& Triangulation<T>::triangleAt(const TriInd iT) const
     return triangles[iT];
 }
 
-template <typename T>
-void Triangulation<T>::fixEdge(const Edge& edge, const Edge& originalEdge)
-{
-    fixEdge(edge);
-    if(edge != originalEdge)
-        detail::insert_unique(pieceToOriginals[edge], originalEdge);
-}
-
 namespace detail
 {
 
@@ -586,16 +578,29 @@ void Triangulation<T>::insertEdgeIteration(
             ? T(0)
             : m_minDistToConstraintEdge * distance(a, b);
 
-    if(hasEdge(iA, iB))
+    const std::pair<TriInd, TriInd> tris = edgeTriangles(iA, iB);
+    if(tris.first != noNeighbor)
     {
-        const VertInd iV = opposedVertexOnEdge(edge, distanceTolerance);
-        if(iV != noVertex)
+        Triangle& tA = triangles[tris.first];
+        const Index iInA = vertexInd(tA.vertices, iA);
+        if(tA.isEdgeFixed(iInA))
+            ++overlapCount[edge];
+        else
         {
-            remaining.push_back(Edge(iV, iB));
-            remaining.push_back(Edge(iA, iV));
-            return;
+            const VertInd iV =
+                opposedVertexOnEdge(edge, tris, distanceTolerance);
+            if(iV != noVertex)
+            {
+                remaining.push_back(Edge(iV, iB));
+                remaining.push_back(Edge(iA, iV));
+                return;
+            }
+            tA.fixEdge(iInA);
+            Triangle& tB = triangles[tris.second];
+            tB.fixEdge(vertexInd(tB.vertices, iB));
         }
-        fixEdge(edge, originalEdge);
+        if(edge != originalEdge)
+            detail::insert_unique(pieceToOriginals[edge], originalEdge);
         return;
     }
 
@@ -763,6 +768,12 @@ void Triangulation<T>::insertEdgeIteration(
         tr.unfixEdges();
     }
 
+    // note: intersected triangles are re-used for new triangles
+    // every triangulation of an n-gon has n − 2 triangles
+    // even if outer polygon has hanging edges it holds
+    assert(intersected.size() >= 2);
+    const TriInd iTL = intersected[intersected.size() - 1];
+    const TriInd iTR = intersected[intersected.size() - 2];
     {
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
         if(m_callbackHandler)
@@ -774,15 +785,7 @@ void Triangulation<T>::insertEdgeIteration(
         // Triangulate pseudo-polygons on both sides
         std::reverse(polyR.begin(), polyR.end());
         std::reverse(outerSlotsR.begin(), outerSlotsR.end());
-
-        // note: intersected triangles are re-used for new triangles
-        // every triangulation of an n-gon has n − 2 triangles
-        // even if outer polygon has hanging edges it holds
-        assert(intersected.size() >= 2);
-        const TriInd iTL = intersected.back();
-        intersected.pop_back();
-        const TriInd iTR = intersected.back();
-        intersected.pop_back();
+        intersected.resize(intersected.size() - 2);
 
         triangulatePseudoPolygon(
             polyL,
@@ -807,18 +810,18 @@ void Triangulation<T>::insertEdgeIteration(
         ++it)
         markFixedEdge(*it);
 
+    // edge iA-iB is edge 0 of the first triangle of both pseudo-polygons
+    assert(triangles[iTL].vertices[0] == iA);
+    assert(triangles[iTL].vertices[1] == iB);
+    assert(triangles[iTR].vertices[0] == iB);
+    assert(triangles[iTR].vertices[1] == iA);
+    triangles[iTL].fixEdge(Index(0));
+    triangles[iTR].fixEdge(Index(0));
+    const Edge edgePart(iA, iB);
+    if(edgePart != originalEdge)
+        detail::insert_unique(pieceToOriginals[edgePart], originalEdge);
     if(iB != edge.v2()) // encountered point on the edge
-    {
-        // fix edge part
-        const Edge edgePart(iA, iB);
-        fixEdge(edgePart, originalEdge);
         remaining.push_back(Edge(iB, edge.v2()));
-        return;
-    }
-    else
-    {
-        fixEdge(edge, originalEdge);
-    }
 }
 
 template <typename T>
@@ -865,9 +868,10 @@ void Triangulation<T>::conformToEdgeIteration(
             ? T(0)
             : m_minDistToConstraintEdge * distance(a, b);
 
-    if(hasEdge(iA, iB))
+    const std::pair<TriInd, TriInd> tris = edgeTriangles(iA, iB);
+    if(tris.first != noNeighbor)
     {
-        const VertInd iV = opposedVertexOnEdge(edge, distanceTolerance);
+        const VertInd iV = opposedVertexOnEdge(edge, tris, distanceTolerance);
         if(iV != noVertex)
         {
 #ifdef CDT_CXX11_IS_SUPPORTED
@@ -2369,17 +2373,15 @@ Triangulation<T>::edgeTriangles(const VertInd a, const VertInd b) const
 {
     const TriInd triStart = m_vertTris[a];
     assert(triStart != noNeighbor);
-    TriInd iT = triStart, iTNext = triStart;
-    VertInd iV = noVertex;
+    TriInd iT = triStart;
     do
     {
         const Triangle& t = triangles[iT];
-        tie(iTNext, iV) = t.next(a);
+        const Index i = vertexInd(t.vertices, a);
+        const TriInd iTNext = t.neighbors[i];
         assert(iTNext != noNeighbor);
-        if(iV == b)
-        {
+        if(t.vertices[ccw(i)] == b)
             return std::make_pair(iT, iTNext);
-        }
         iT = iTNext;
     } while(iT != triStart);
     return std::make_pair(noNeighbor, noNeighbor);
@@ -2429,13 +2431,18 @@ EdgeVec Triangulation<T>::calculateFixedEdges() const
 
 template <typename T>
 VertInd
-Triangulation<T>::opposedVertexOnEdge(const Edge& edge, const T tolerance) const
+Triangulation<T>::opposedVertexOnEdge(
+    const Edge& edge,
+    const std::pair<TriInd, TriInd>& tris,
+    const T tolerance) const
 {
-    if(isFixedEdge(edge))
+    const Triangle& t = triangles[tris.first];
+    const Index iInT = vertexInd(t.vertices, edge.v1());
+    assert(t.vertices[ccw(iInT)] == edge.v2());
+    if(t.isEdgeFixed(iInT))
         return noVertex;
     const V2d<T>& a = vertices[edge.v1()];
     const V2d<T>& b = vertices[edge.v2()];
-    const std::pair<TriInd, TriInd> tris = edgeTriangles(edge.v1(), edge.v2());
     const VertInd opposed[] = {
         opposedVertex(triangles[tris.first], tris.second),
         opposedVertex(triangles[tris.second], tris.first)};

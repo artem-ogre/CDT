@@ -1123,7 +1123,6 @@ private:
     TriInd trianglesCount() const;
     std::vector<bool> growToBoundary(std::stack<TriInd> seeds) const;
     void fixEdge(const Edge& edge);
-    void fixEdge(const Edge& edge, const Edge& originalEdge);
     /**
      *  Split existing constraint (fixed) edge
      * @param edge fixed edge to split
@@ -1224,7 +1223,11 @@ private:
     /// Set fixed flags of an existing edge in both its triangles
     void markFixedEdge(const Edge& edge);
     /// Vertex opposed to a non-fixed edge that lies on it within tolerance
-    VertInd opposedVertexOnEdge(const Edge& edge, T tolerance) const;
+    /// @param tris triangles of the edge from edgeTriangles(v1, v2)
+    VertInd opposedVertexOnEdge(
+        const Edge& edge,
+        const std::pair<TriInd, TriInd>& tris,
+        T tolerance) const;
     bool
     hasAnotherFixedEdgeAtSmallAngle(VertInd v, const Edge& excludeEdge) const;
     void setAdjacentTriangle(const VertInd v, const TriInd t);
