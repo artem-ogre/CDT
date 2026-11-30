@@ -515,6 +515,56 @@ V2d<T> intersectionPosition(
                                                     : lerp(c.y, d.y, t_cd));
 }
 
+/// Add vertex iV and edge (poly.back(), iV) with its outer triangle
+inline void extendPseudoPolygon(
+    std::vector<VertInd>& poly,
+    std::vector<IndexSizeType>& outerSlots,
+    TriIndVec& outerTris,
+    const std::vector<bool>& crossedMask,
+    const VertInd iV,
+    const TriInd outerTri)
+{
+    if(outerTri != noNeighbor && crossedMask[outerTri])
+    { // outer triangle is crossed too: hanging edge, met once before
+        const Edge e(poly.back(), iV);
+        IndexSizeType i = 0;
+        while(Edge(poly[i], poly[i + 1]) != e)
+            ++i;
+        outerTris[outerSlots[i]] = noNeighbor;
+        outerSlots.push_back(outerSlots[i]);
+    }
+    else
+    {
+        outerSlots.push_back(IndexSizeType(outerTris.size()));
+        outerTris.push_back(outerTri);
+    }
+    poly.push_back(iV);
+}
+
+/// RAII scope guard (like std::lock_guard): on scope exit, normal or by an
+/// exception, resets the mask entries of the listed triangles to false
+class MaskResetScopeGuard
+{
+public:
+    MaskResetScopeGuard(std::vector<bool>& mask, const TriIndVec& marked)
+        : m_mask(mask)
+        , m_marked(marked)
+    {}
+    ~MaskResetScopeGuard()
+    {
+        typedef TriIndVec::const_iterator Cit;
+        for(Cit it = m_marked.begin(); it != m_marked.end(); ++it)
+            m_mask[*it] = false;
+    }
+
+private:
+    MaskResetScopeGuard(const MaskResetScopeGuard&);            // non-copyable
+    MaskResetScopeGuard& operator=(const MaskResetScopeGuard&); // non-copyable
+
+    std::vector<bool>& m_mask;
+    const TriIndVec& m_marked;
+};
+
 } // namespace detail
 
 template <typename T>
@@ -565,15 +615,35 @@ void Triangulation<T>::insertEdgeIteration(
     std::vector<VertInd>& polyL = m_polyL;
     std::vector<VertInd>& polyR = m_polyR;
     intersected.assign(1, iT);
-    polyL.clear();
-    polyL.push_back(iA);
-    polyL.push_back(iVL);
-    polyR.clear();
-    polyR.push_back(iA);
-    polyR.push_back(iVR);
-    unordered_map<Edge, TriInd> outerTris;
-    outerTris[Edge(iA, iVL)] = edgeNeighbor(t, iA, iVL);
-    outerTris[Edge(iA, iVR)] = edgeNeighbor(t, iA, iVR);
+    polyL.assign(1, iA);
+    polyR.assign(1, iA);
+    TriIndVec& outerTris = m_outerTris;
+    std::vector<IndexSizeType>& outerSlotsL = m_outerSlotsL;
+    std::vector<IndexSizeType>& outerSlotsR = m_outerSlotsR;
+    std::vector<bool>& crossedMask = m_crossedMask;
+    outerTris.clear();
+    outerSlotsL.clear();
+    outerSlotsR.clear();
+    crossedMask.resize(triangles.size());
+    // only triangles in 'intersected' are marked: unmark them on every exit,
+    // including exceptions from the intersection checks
+    const detail::MaskResetScopeGuard crossedMaskScopeGuard(
+        crossedMask, intersected);
+    crossedMask[iT] = true;
+    detail::extendPseudoPolygon(
+        polyL,
+        outerSlotsL,
+        outerTris,
+        crossedMask,
+        iVL,
+        edgeNeighbor(t, iA, iVL));
+    detail::extendPseudoPolygon(
+        polyR,
+        outerSlotsR,
+        outerTris,
+        crossedMask,
+        iVR,
+        edgeNeighbor(t, iA, iVR));
     VertInd iV = iA;
 
     while(!t.containsVertex(iB))
@@ -624,21 +694,25 @@ void Triangulation<T>::insertEdgeIteration(
             locatePointLine(vertices[iVopo], a, b, distanceTolerance);
         if(loc == PtLineLocation::Left)
         {
-            const Edge e(polyL.back(), iVopo);
-            const TriInd outer = edgeNeighbor(tOpo, e.v1(), e.v2());
-            if(!outerTris.insert(std::make_pair(e, outer)).second)
-                outerTris.at(e) = noNeighbor; // hanging edge detected
-            polyL.push_back(iVopo);
+            detail::extendPseudoPolygon(
+                polyL,
+                outerSlotsL,
+                outerTris,
+                crossedMask,
+                iVopo,
+                edgeNeighbor(tOpo, polyL.back(), iVopo));
             iV = iVL;
             iVL = iVopo;
         }
         else if(loc == PtLineLocation::Right)
         {
-            const Edge e(polyR.back(), iVopo);
-            const TriInd outer = edgeNeighbor(tOpo, e.v1(), e.v2());
-            if(!outerTris.insert(std::make_pair(e, outer)).second)
-                outerTris.at(e) = noNeighbor; // hanging edge detected
-            polyR.push_back(iVopo);
+            detail::extendPseudoPolygon(
+                polyR,
+                outerSlotsR,
+                outerTris,
+                crossedMask,
+                iVopo,
+                edgeNeighbor(tOpo, polyR.back(), iVopo));
             iV = iVR;
             iVR = iVopo;
         }
@@ -646,13 +720,24 @@ void Triangulation<T>::insertEdgeIteration(
             iB = iVopo;
 
         intersected.push_back(iTopo);
+        crossedMask[iTopo] = true;
         iT = iTopo;
         t = triangles[iT];
     }
-    outerTris[Edge(polyL.back(), iB)] = edgeNeighbor(t, polyL.back(), iB);
-    outerTris[Edge(polyR.back(), iB)] = edgeNeighbor(t, polyR.back(), iB);
-    polyL.push_back(iB);
-    polyR.push_back(iB);
+    detail::extendPseudoPolygon(
+        polyL,
+        outerSlotsL,
+        outerTris,
+        crossedMask,
+        iB,
+        edgeNeighbor(t, polyL.back(), iB));
+    detail::extendPseudoPolygon(
+        polyR,
+        outerSlotsR,
+        outerTris,
+        crossedMask,
+        iB,
+        edgeNeighbor(t, polyR.back(), iB));
 
     assert(!intersected.empty());
     // make sure start/end vertices have a valid adjacent triangle
@@ -663,11 +748,13 @@ void Triangulation<T>::insertEdgeIteration(
         pivotVertexTriangleCW(iB);
 
     // intersected triangles are re-used: clear their flags, re-mark fixed edges
+    // (cleared here, not on exit: re-triangulation empties 'intersected')
     EdgeVec fixedOuterEdges;
     for(TriIndVec::const_iterator it = intersected.begin();
         it != intersected.end();
         ++it)
     {
+        crossedMask[*it] = false;
         Triangle& tr = triangles[*it];
         for(Index i(0); i < Index(3); ++i)
             if(tr.isEdgeFixed(i))
@@ -686,6 +773,7 @@ void Triangulation<T>::insertEdgeIteration(
 
         // Triangulate pseudo-polygons on both sides
         std::reverse(polyR.begin(), polyR.end());
+        std::reverse(outerSlotsR.begin(), outerSlotsR.end());
 
         // note: intersected triangles are re-used for new triangles
         // every triangulation of an n-gon has n − 2 triangles
@@ -697,9 +785,21 @@ void Triangulation<T>::insertEdgeIteration(
         intersected.pop_back();
 
         triangulatePseudoPolygon(
-            polyL, outerTris, iTL, iTR, intersected, tppIterations);
+            polyL,
+            outerSlotsL,
+            outerTris,
+            iTL,
+            iTR,
+            intersected,
+            tppIterations);
         triangulatePseudoPolygon(
-            polyR, outerTris, iTR, iTL, intersected, tppIterations);
+            polyR,
+            outerSlotsR,
+            outerTris,
+            iTR,
+            iTL,
+            intersected,
+            tppIterations);
         assert(intersected.empty());
     }
     for(EdgeVec::const_iterator it = fixedOuterEdges.begin();
@@ -2037,7 +2137,8 @@ void Triangulation<T>::changeNeighbor(
 template <typename T>
 void Triangulation<T>::triangulatePseudoPolygon(
     const std::vector<VertInd>& poly,
-    unordered_map<Edge, TriInd>& outerTris,
+    const std::vector<IndexSizeType>& outerSlots,
+    TriIndVec& outerTris,
     TriInd iT,
     TriInd iN,
     std::vector<TriInd>& trianglesToReuse,
@@ -2055,14 +2156,15 @@ void Triangulation<T>::triangulatePseudoPolygon(
     while(!iterations.empty())
     {
         triangulatePseudoPolygonIteration(
-            poly, outerTris, trianglesToReuse, iterations);
+            poly, outerSlots, outerTris, trianglesToReuse, iterations);
     }
 }
 
 template <typename T>
 void Triangulation<T>::triangulatePseudoPolygonIteration(
     const std::vector<VertInd>& poly,
-    unordered_map<Edge, TriInd>& outerTris,
+    const std::vector<IndexSizeType>& outerSlots,
+    TriIndVec& outerTris,
     std::vector<TriInd>& trianglesToReuse,
     std::vector<TriangulatePseudoPolygonTask>& iterations)
 {
@@ -2094,8 +2196,7 @@ void Triangulation<T>::triangulatePseudoPolygonIteration(
     }
     else // pseudo-poly is reduced to a single outer edge
     {
-        const Edge outerEdge(b, c);
-        const TriInd outerTri = outerTris.at(outerEdge);
+        TriInd& outerTri = outerTris[outerSlots[iC]];
         if(outerTri != noNeighbor)
         {
             assert(outerTri != iT);
@@ -2103,7 +2204,7 @@ void Triangulation<T>::triangulatePseudoPolygonIteration(
             changeNeighbor(outerTri, c, b, iT);
         }
         else
-            outerTris.at(outerEdge) = iT;
+            outerTri = iT;
     }
     // first part: points before the Delaunay point
     if(iC - iA > 1)
@@ -2115,8 +2216,7 @@ void Triangulation<T>::triangulatePseudoPolygonIteration(
     }
     else
     { // pseudo-poly is reduced to a single outer edge
-        const Edge outerEdge(c, a);
-        const TriInd outerTri = outerTris.at(outerEdge);
+        TriInd& outerTri = outerTris[outerSlots[iA]];
         if(outerTri != noNeighbor)
         {
             assert(outerTri != iT);
@@ -2124,7 +2224,7 @@ void Triangulation<T>::triangulatePseudoPolygonIteration(
             changeNeighbor(outerTri, c, a, iT);
         }
         else
-            outerTris.at(outerEdge) = iT;
+            outerTri = iT;
     }
     // Finalize triangle
     // note: only when triangle is finalized to we add it as a neighbor to

@@ -1413,6 +1413,36 @@ TEST_CASE("Regression test #211: near-degenerate constraints intersection", "")
     REQUIRE_THROWS_AS(cdt.insertEdges(in.second), CDT::InvalidEdgeSplitVertex);
 }
 
+TEST_CASE("Edges can be inserted after a caught intersection error", "")
+{
+    // A rejected edge has already walked through triangles when the error is
+    // thrown. The next edge insertion must not see them as crossed: that read
+    // past the end of a pseudo-polygon.
+    std::vector<V2d<double> > vertices;
+    for(int y = 0; y < 9; ++y)
+        for(int x = 0; x < 9; ++x)
+            vertices.emplace_back(
+                x + 0.013 * ((x * 7 + y * 3) % 5),
+                y + 0.011 * ((x * 5 + y * 3) % 7));
+    const auto at = [](int x, int y) { return VertInd(y * 9 + x); };
+    auto cdt =
+        Triangulation<double>(IntersectingConstraintEdges::NotAllowed, 0.);
+    cdt.insertVertices(vertices);
+    cdt.insertEdges(std::vector<Edge>{{at(0, 4), at(8, 4)}});
+    REQUIRE_THROWS_AS(
+        cdt.insertEdges(std::vector<Edge>{{at(3, 0), at(4, 8)}}),
+        IntersectingConstraintsError);
+
+    const Edge next(at(2, 0), at(4, 3));
+    cdt.insertEdges(std::vector<Edge>{next});
+    REQUIRE(CDT::verifyTopology(cdt));
+    const EdgeVec fixedEdges = cdt.calculateFixedEdges();
+    REQUIRE(fixedEdges.size() == std::size_t(2));
+    REQUIRE(containsEdge(
+        fixedEdges,
+        Edge(VertInd(next.v1() + 3), VertInd(next.v2() + 3))));
+}
+
 TEST_CASE("Duplicated constraint edge with intersecting constraints", "")
 {
     // Duplicated constraint edge (0, 3) combined with constraints that
