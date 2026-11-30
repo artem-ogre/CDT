@@ -1519,8 +1519,7 @@ TriIndVec Triangulation<T>::findUnrefinedTriangles(
 }
 
 template <typename T>
-EdgeVec
-Triangulation<T>::edgesEncroachedBy(const V2d<T>& v, const TriInd iT) const
+EdgeVec Triangulation<T>::edgesEncroachedBy(const V2d<T>& v, const TriInd iT)
 {
     /*
      * A fixed edge not yet encroached by an existing vertex can only be
@@ -1531,14 +1530,16 @@ Triangulation<T>::edgesEncroachedBy(const V2d<T>& v, const TriInd iT) const
      * reaches all of them.
      */
     EdgeVec encroachedEdges;
-    TriIndUSet traversed;
-    std::stack<TriInd> toTraverse;
-    toTraverse.push(iT);
-    traversed.insert(iT);
+    m_traversedMask.resize(triangles.size());
+    TriIndVec& traversed = m_traversedTris;
+    TriIndVec& toTraverse = m_triStack;
+    traversed.assign(1, iT);
+    toTraverse.assign(1, iT);
+    m_traversedMask[iT] = true;
     while(!toTraverse.empty())
     {
-        const Triangle& t = triangles[toTraverse.top()];
-        toTraverse.pop();
+        const Triangle& t = triangles[toTraverse.back()];
+        toTraverse.pop_back();
         for(Index i(0); i < Index(3); ++i)
         {
             if(t.isEdgeFixed(opoNbr(i)))
@@ -1550,7 +1551,7 @@ Triangulation<T>::edgesEncroachedBy(const V2d<T>& v, const TriInd iT) const
                 continue;
             }
             const TriInd iN = t.neighbors[opoNbr(i)];
-            if(iN == noNeighbor || traversed.count(iN))
+            if(iN == noNeighbor || m_traversedMask[iN])
                 continue;
             const Triangle& n = triangles[iN];
             if(!isInCircumcircle(
@@ -1559,10 +1560,13 @@ Triangulation<T>::edgesEncroachedBy(const V2d<T>& v, const TriInd iT) const
                    vertices[n.vertices[1]],
                    vertices[n.vertices[2]]))
                 continue;
-            traversed.insert(iN);
-            toTraverse.push(iN);
+            m_traversedMask[iN] = true;
+            traversed.push_back(iN);
+            toTraverse.push_back(iN);
         }
     }
+    for(std::size_t i = 0; i < traversed.size(); ++i)
+        m_traversedMask[traversed[i]] = false;
     return encroachedEdges;
 }
 
@@ -2519,16 +2523,18 @@ Unrefined Triangulation<T>::refineTriangles(
         const VertInd budgetBeforeSplits = remainingVertexBudget;
         const EdgeVec encroachedEdges =
             edgesEncroachedBy(circumcenterPos, triAtCircumcenter.value());
-        const TriIndVec badTris = resolveEncroachedEdges(
-            detail::toQueue(encroachedEdges),
-            remainingVertexBudget,
-            steinerVerticesOffset,
-            &circumcenterPos,
-            refinementCriterion,
-            refinementThreshold,
-            toEraseOrNull,
-            minEdgeLength,
-            unrefined);
+        TriIndVec badTris;
+        if(!encroachedEdges.empty())
+            badTris = resolveEncroachedEdges(
+                detail::toQueue(encroachedEdges),
+                remainingVertexBudget,
+                steinerVerticesOffset,
+                &circumcenterPos,
+                refinementCriterion,
+                refinementThreshold,
+                toEraseOrNull,
+                minEdgeLength,
+                unrefined);
         if(!remainingVertexBudget)
             break;
 

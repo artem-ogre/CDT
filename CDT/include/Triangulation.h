@@ -1076,7 +1076,7 @@ private:
     /// at a given position
     /// @param v position of the vertex
     /// @param iT triangle containing the position
-    EdgeVec edgesEncroachedBy(const V2d<T>& v, TriInd iT) const;
+    EdgeVec edgesEncroachedBy(const V2d<T>& v, TriInd iT);
     /// Recursively split encroached edges
     TriIndVec resolveEncroachedEdges(
         EdgeQueue encroachedEdges,
@@ -1232,6 +1232,8 @@ private:
     T m_minDistToConstraintEdge;
     TriIndVec m_vertTris; /// one triangle adjacent to each vertex
     TriIndVec m_triStack; /// reused edge-flip stack
+    TriIndVec m_traversedTris;
+    std::vector<bool> m_traversedMask;
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     ICallbackHandler* m_callbackHandler; /// user-provided callback handler
 #endif
