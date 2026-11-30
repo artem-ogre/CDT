@@ -1101,14 +1101,16 @@ private:
         TriInd newNeighbor);
     void triangulatePseudoPolygon(
         const std::vector<VertInd>& poly,
-        unordered_map<Edge, TriInd>& outerTris,
+        const std::vector<IndexSizeType>& outerSlots,
+        TriIndVec& outerTris,
         TriInd iT,
         TriInd iN,
         std::vector<TriInd>& trianglesToReuse,
         std::vector<TriangulatePseudoPolygonTask>& iterations);
     void triangulatePseudoPolygonIteration(
         const std::vector<VertInd>& poly,
-        unordered_map<Edge, TriInd>& outerTris,
+        const std::vector<IndexSizeType>& outerSlots,
+        TriIndVec& outerTris,
         std::vector<TriInd>& trianglesToReuse,
         std::vector<TriangulatePseudoPolygonTask>& iterations);
     IndexSizeType findDelaunayPoint(
@@ -1236,6 +1238,10 @@ private:
     std::vector<VertInd> m_polyL;
     std::vector<VertInd> m_polyR;
     TriIndVec m_intersected;
+    TriIndVec m_outerTris; /// pseudo-polygons: outer triangle per edge slot
+    std::vector<IndexSizeType> m_outerSlotsL;
+    std::vector<IndexSizeType> m_outerSlotsR;
+    std::vector<bool> m_crossedMask;
     std::vector<bool> m_traversedMask;
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     ICallbackHandler* m_callbackHandler; /// user-provided callback handler
