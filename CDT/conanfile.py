@@ -11,7 +11,7 @@ from conan.tools.env import Environment
 class CDTConan(ConanFile):
     name = "cdt"
     version = "2.1.0"
-    license = "MPL-2.0 AND BSD-3-Clause AND Apache-2.0 WITH LLVM-exception"
+    license = "MPL-2.0 AND BSD-3-Clause"
     url = "https://github.com/artem-ogre/CDT"
     description = "Numerically robust C++ implementation of constrained Delaunay triangulation (CDT)"
     settings = "os", "compiler", "build_type", "arch"

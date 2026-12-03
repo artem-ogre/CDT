@@ -10,7 +10,7 @@
 #define CDT_pDqrlveWIOrIWeUCkPqX
 
 #include "Triangulation.h"
-#include "portable_nth_element.hpp"
+#include "HilbertSort.h"
 
 #include <algorithm>
 #include <cassert>
@@ -45,8 +45,6 @@ void sortUnique(TVec& v)
 namespace defaults
 {
 
-const VertexInsertionOrder::Enum vertexInsertionOrder =
-    VertexInsertionOrder::Auto;
 const IntersectingConstraintEdges::Enum intersectingEdgesStrategy =
     IntersectingConstraintEdges::NotAllowed;
 const float minDistToConstraintEdge(0);
@@ -64,75 +62,46 @@ CDT_INLINE_IF_HEADER_ONLY Unrefined::Unrefined()
     , splitVertexInvalid(0)
 {}
 
-template <typename T, typename TNearPointLocator>
-Triangulation<T, TNearPointLocator>::Triangulation()
-    : m_vertexInsertionOrder(detail::defaults::vertexInsertionOrder)
-    , m_intersectingEdgesStrategy(detail::defaults::intersectingEdgesStrategy)
+template <typename T>
+Triangulation<T>::Triangulation()
+    : m_intersectingEdgesStrategy(detail::defaults::intersectingEdgesStrategy)
     , m_minDistToConstraintEdge(detail::defaults::minDistToConstraintEdge)
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     , m_callbackHandler(NULL)
 #endif
 {}
 
-template <typename T, typename TNearPointLocator>
-Triangulation<T, TNearPointLocator>::Triangulation(
-    const VertexInsertionOrder::Enum vertexInsertionOrder)
-    : m_vertexInsertionOrder(vertexInsertionOrder)
-    , m_intersectingEdgesStrategy(detail::defaults::intersectingEdgesStrategy)
-    , m_minDistToConstraintEdge(detail::defaults::minDistToConstraintEdge)
-#ifdef CDT_ENABLE_CALLBACK_HANDLER
-    , m_callbackHandler(NULL)
-#endif
-{}
-
-template <typename T, typename TNearPointLocator>
-Triangulation<T, TNearPointLocator>::Triangulation(
-    const VertexInsertionOrder::Enum vertexInsertionOrder,
+template <typename T>
+Triangulation<T>::Triangulation(
     const IntersectingConstraintEdges::Enum intersectingEdgesStrategy,
     const T minDistToConstraintEdge)
-    : m_vertexInsertionOrder(vertexInsertionOrder)
-    , m_intersectingEdgesStrategy(intersectingEdgesStrategy)
+    : m_intersectingEdgesStrategy(intersectingEdgesStrategy)
     , m_minDistToConstraintEdge(minDistToConstraintEdge)
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     , m_callbackHandler(NULL)
 #endif
 {}
 
-template <typename T, typename TNearPointLocator>
-Triangulation<T, TNearPointLocator>::Triangulation(
-    const VertexInsertionOrder::Enum vertexInsertionOrder,
-    const TNearPointLocator& nearPtLocator,
-    const IntersectingConstraintEdges::Enum intersectingEdgesStrategy,
-    const T minDistToConstraintEdge)
-    : m_nearPtLocator(nearPtLocator)
-    , m_vertexInsertionOrder(vertexInsertionOrder)
-    , m_intersectingEdgesStrategy(intersectingEdgesStrategy)
-    , m_minDistToConstraintEdge(minDistToConstraintEdge)
-#ifdef CDT_ENABLE_CALLBACK_HANDLER
-    , m_callbackHandler(NULL)
-#endif
-{}
-
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::eraseSuperTriangle()
+template <typename T>
+void Triangulation<T>::eraseSuperTriangle()
 {
     finalizeTriangulation(collectSuperTriangle());
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::eraseOuterTriangles()
+template <typename T>
+void Triangulation<T>::eraseOuterTriangles()
 {
     finalizeTriangulation(collectOuterTriangles());
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::eraseOuterTrianglesAndHoles()
+template <typename T>
+void Triangulation<T>::eraseOuterTrianglesAndHoles()
 {
     finalizeTriangulation(collectOuterTrianglesAndHoles());
 }
 
-template <typename T, typename TNearPointLocator>
-TriIndUSet Triangulation<T, TNearPointLocator>::collectSuperTriangle() const
+template <typename T>
+TriIndUSet Triangulation<T>::collectSuperTriangle() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -147,8 +116,8 @@ TriIndUSet Triangulation<T, TNearPointLocator>::collectSuperTriangle() const
     return toErase;
 }
 
-template <typename T, typename TNearPointLocator>
-TriIndUSet Triangulation<T, TNearPointLocator>::collectOuterTriangles() const
+template <typename T>
+TriIndUSet Triangulation<T>::collectOuterTriangles() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -158,9 +127,8 @@ TriIndUSet Triangulation<T, TNearPointLocator>::collectOuterTriangles() const
     return growToBoundary(seed);
 }
 
-template <typename T, typename TNearPointLocator>
-TriIndUSet
-Triangulation<T, TNearPointLocator>::collectOuterTrianglesAndHoles() const
+template <typename T>
+TriIndUSet Triangulation<T>::collectOuterTrianglesAndHoles() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -183,9 +151,8 @@ inline Edge RemapNoSuperTriangle(const Edge& e)
         VertInd(e.v1() - nSuperTriVerts), VertInd(e.v2() - nSuperTriVerts));
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::removeTriangles(
-    const TriIndUSet& removedTriangles)
+template <typename T>
+void Triangulation<T>::removeTriangles(const TriIndUSet& removedTriangles)
 {
     if(removedTriangles.empty())
         return;
@@ -220,21 +187,20 @@ void Triangulation<T, TNearPointLocator>::removeTriangles(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-TriIndVec& Triangulation<T, TNearPointLocator>::VertTrisInternal()
+template <typename T>
+TriIndVec& Triangulation<T>::VertTrisInternal()
 {
     return m_vertTris;
 }
 
-template <typename T, typename TNearPointLocator>
-const TriIndVec& Triangulation<T, TNearPointLocator>::VertTrisInternal() const
+template <typename T>
+const TriIndVec& Triangulation<T>::VertTrisInternal() const
 {
     return m_vertTris;
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::finalizeTriangulation(
-    const TriIndUSet& removedTriangles)
+template <typename T>
+void Triangulation<T>::finalizeTriangulation(const TriIndUSet& removedTriangles)
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -291,9 +257,8 @@ void Triangulation<T, TNearPointLocator>::finalizeTriangulation(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-TriIndUSet Triangulation<T, TNearPointLocator>::growToBoundary(
-    std::stack<TriInd> seeds) const
+template <typename T>
+TriIndUSet Triangulation<T>::growToBoundary(std::stack<TriInd> seeds) const
 {
     TriIndUSet traversed;
     while(!seeds.empty())
@@ -315,48 +280,46 @@ TriIndUSet Triangulation<T, TNearPointLocator>::growToBoundary(
     return traversed;
 }
 
-template <typename T, typename TNearPointLocator>
-TriInd Triangulation<T, TNearPointLocator>::addTriangle(const Triangle& t)
+template <typename T>
+TriInd Triangulation<T>::addTriangle(const Triangle& t)
 {
     const TriInd iT = trianglesCount();
     triangles.push_back(t);
     return iT;
 }
 
-template <typename T, typename TNearPointLocator>
-TriInd Triangulation<T, TNearPointLocator>::addTriangle()
+template <typename T>
+TriInd Triangulation<T>::addTriangle()
 {
     return addTriangle(Triangle());
 }
 
-template <typename T, typename TNearPointLocator>
-VertInd Triangulation<T, TNearPointLocator>::verticesCount() const
+template <typename T>
+VertInd Triangulation<T>::verticesCount() const
 {
     return static_cast<VertInd>(vertices.size());
 }
 
-template <typename T, typename TNearPointLocator>
-TriInd Triangulation<T, TNearPointLocator>::trianglesCount() const
+template <typename T>
+TriInd Triangulation<T>::trianglesCount() const
 {
     return static_cast<TriInd>(triangles.size());
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertEdges(
-    const std::vector<Edge>& edges)
+template <typename T>
+void Triangulation<T>::insertEdges(const std::vector<Edge>& edges)
 {
     insertEdges(edges.begin(), edges.end(), edge_get_v1, edge_get_v2);
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::conformToEdges(
-    const std::vector<Edge>& edges)
+template <typename T>
+void Triangulation<T>::conformToEdges(const std::vector<Edge>& edges)
 {
     conformToEdges(edges.begin(), edges.end(), edge_get_v1, edge_get_v2);
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::fixEdge(const Edge& edge)
+template <typename T>
+void Triangulation<T>::fixEdge(const Edge& edge)
 {
     if(!fixedEdges.insert(edge).second)
     {
@@ -393,8 +356,8 @@ void insert_unique(
 
 } // namespace detail
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::splitFixedEdge(
+template <typename T>
+void Triangulation<T>::splitFixedEdge(
     const Edge& edge,
     const VertInd iSplitVert)
 {
@@ -427,8 +390,8 @@ void Triangulation<T, TNearPointLocator>::splitFixedEdge(
     detail::insert_unique(pieceToOriginals[half2], newOriginals);
 }
 
-template <typename T, typename TNearPointLocator>
-VertInd Triangulation<T, TNearPointLocator>::addSplitEdgeVertex(
+template <typename T>
+VertInd Triangulation<T>::addSplitEdgeVertex(
     const Edge& edge,
     const V2d<T>& splitVert,
     const TriInd iT,
@@ -451,13 +414,12 @@ VertInd Triangulation<T, TNearPointLocator>::addSplitEdgeVertex(
     insertVertexOnEdge(iSplitVert, iT, iTopo);
     // before the flips: isFlipNeeded needs the halves to be fixed
     splitFixedEdge(edge, iSplitVert);
-    tryAddVertexToLocator(iSplitVert);
     ensureDelaunayByEdgeFlips(iSplitVert);
     return iSplitVert;
 }
 
-template <typename T, typename TNearPointLocator>
-OptionalVertInd Triangulation<T, TNearPointLocator>::splitFixedEdgeAt(
+template <typename T>
+OptionalVertInd Triangulation<T>::splitFixedEdgeAt(
     const Edge& edge,
     const V2d<T>& splitVert,
     const TriInd iT,
@@ -471,8 +433,8 @@ OptionalVertInd Triangulation<T, TNearPointLocator>::splitFixedEdgeAt(
     return OptionalVertInd(iSplitVert);
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isEdgeSplitVertexValid(
+template <typename T>
+bool Triangulation<T>::isEdgeSplitVertexValid(
     const V2d<T>& splitVert,
     const TriInd iT,
     const TriInd iTopo) const
@@ -492,8 +454,8 @@ bool Triangulation<T, TNearPointLocator>::isEdgeSplitVertexValid(
            locatePointLine(splitVert, v4, v1) == PtLineLocation::Left;
 }
 
-template <typename T, typename TNearPointLocator>
-Edge Triangulation<T, TNearPointLocator>::originalInputEdge(const Edge& e) const
+template <typename T>
+Edge Triangulation<T>::originalInputEdge(const Edge& e) const
 {
     const Edge orig =
         pieceToOriginals.count(e) ? pieceToOriginals.at(e).front() : e;
@@ -502,9 +464,8 @@ Edge Triangulation<T, TNearPointLocator>::originalInputEdge(const Edge& e) const
         VertInd(orig.v2() - nSuperTriVerts));
 }
 
-template <typename T, typename TNearPointLocator>
-const Triangle&
-Triangulation<T, TNearPointLocator>::triangleAt(const TriInd iT) const
+template <typename T>
+const Triangle& Triangulation<T>::triangleAt(const TriInd iT) const
 {
     if(iT >= TriInd(triangles.size()))
         handleException(Error(
@@ -516,10 +477,8 @@ Triangulation<T, TNearPointLocator>::triangleAt(const TriInd iT) const
     return triangles[iT];
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::fixEdge(
-    const Edge& edge,
-    const Edge& originalEdge)
+template <typename T>
+void Triangulation<T>::fixEdge(const Edge& edge, const Edge& originalEdge)
 {
     fixEdge(edge);
     if(edge != originalEdge)
@@ -573,8 +532,8 @@ V2d<T> intersectionPosition(
 
 } // namespace detail
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertEdgeIteration(
+template <typename T>
+void Triangulation<T>::insertEdgeIteration(
     const Edge edge,
     const Edge originalEdge,
     EdgeVec& remaining,
@@ -758,8 +717,8 @@ void Triangulation<T, TNearPointLocator>::insertEdgeIteration(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertEdge(
+template <typename T>
+void Triangulation<T>::insertEdge(
     Edge edge,
     const Edge originalEdge,
     EdgeVec& remaining,
@@ -783,8 +742,8 @@ void Triangulation<T, TNearPointLocator>::insertEdge(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::conformToEdgeIteration(
+template <typename T>
+void Triangulation<T>::conformToEdgeIteration(
     Edge edge,
     const EdgeVec& originals,
     BoundaryOverlapCount overlaps,
@@ -946,7 +905,7 @@ void Triangulation<T, TNearPointLocator>::conformToEdgeIteration(
 #endif
 
     const std::vector<Edge> flippedFixedEdges =
-        insertVertex_FlipFixedEdges(iMid);
+        insertVertex_FlipFixedEdges(iMid, iA);
 
 #ifdef CDT_CXX11_IS_SUPPORTED
     remaining.emplace_back(Edge(iMid, iB), originals, overlaps);
@@ -990,8 +949,8 @@ void Triangulation<T, TNearPointLocator>::conformToEdgeIteration(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::conformToEdge(
+template <typename T>
+void Triangulation<T>::conformToEdge(
     Edge edge,
     EdgeVec originals,
     BoundaryOverlapCount overlaps,
@@ -1029,9 +988,8 @@ void Triangulation<T, TNearPointLocator>::conformToEdge(
  *  - index of point on the line
  *  - index of point on the right of the line
  */
-template <typename T, typename TNearPointLocator>
-tuple<TriInd, VertInd, VertInd>
-Triangulation<T, TNearPointLocator>::intersectedTriangle(
+template <typename T>
+tuple<TriInd, VertInd, VertInd> Triangulation<T>::intersectedTriangle(
     const VertInd iA,
     const V2d<T>& a,
     const V2d<T>& b,
@@ -1090,8 +1048,8 @@ Triangulation<T, TNearPointLocator>::intersectedTriangle(
     return make_tuple(noNeighbor, noVertex, noVertex);
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::addSuperTriangle(const Box2d<T>& box)
+template <typename T>
+void Triangulation<T>::addSuperTriangle(const Box2d<T>& box)
 {
     const V2d<T> center(
         (box.min.x + box.max.x) / T(2), (box.min.y + box.max.y) / T(2));
@@ -1131,32 +1089,23 @@ void Triangulation<T, TNearPointLocator>::addSuperTriangle(const Box2d<T>& box)
 
     addTriangle(
         Triangle(arr3(VertInd(0), VertInd(1), VertInd(2)), arr3(noNeighbor)));
-
-    if(m_vertexInsertionOrder != VertexInsertionOrder::Auto)
-    {
-        m_nearPtLocator.initialize(vertices);
-    }
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::addNewVertex(
-    const V2d<T>& pos,
-    const TriInd iT)
+template <typename T>
+void Triangulation<T>::addNewVertex(const V2d<T>& pos, const TriInd iT)
 {
     vertices.push_back(pos);
     m_vertTris.push_back(iT);
 }
 
-template <typename T, typename TNearPointLocator>
-std::vector<Edge>
-Triangulation<T, TNearPointLocator>::insertVertex_FlipFixedEdges(
-    const VertInd iV1)
+template <typename T>
+std::vector<Edge> Triangulation<T>::insertVertex_FlipFixedEdges(
+    const VertInd iV1,
+    const VertInd walkStart)
 {
     std::vector<Edge> flippedFixedEdges;
 
-    const V2d<T>& v1 = vertices[iV1];
-    const VertInd startVertex = m_nearPtLocator.nearPoint(v1, vertices);
-    array<TriInd, 2> trisAt = walkingSearchTrianglesAt(iV1, startVertex);
+    array<TriInd, 2> trisAt = walkingSearchTrianglesAt(iV1, walkStart);
     if(trisAt[1] == noNeighbor)
         insertVertexInsideTriangle(iV1, trisAt[0]);
     else
@@ -1186,12 +1135,11 @@ Triangulation<T, TNearPointLocator>::insertVertex_FlipFixedEdges(
         }
     }
 
-    tryAddVertexToLocator(iV1);
     return flippedFixedEdges;
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertex(
+template <typename T>
+void Triangulation<T>::insertVertex(
     const VertInd iVert,
     const VertInd walkStart)
 {
@@ -1210,18 +1158,8 @@ void Triangulation<T, TNearPointLocator>::insertVertex(
     ensureDelaunayByEdgeFlips(iVert);
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertex(const VertInd iVert)
-{
-    const V2d<T>& v = vertices[iVert];
-    const VertInd walkStart = m_nearPtLocator.nearPoint(v, vertices);
-    insertVertex(iVert, walkStart);
-    tryAddVertexToLocator(iVert);
-}
-
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::ensureDelaunayByEdgeFlips(
-    const VertInd iV1)
+template <typename T>
+void Triangulation<T>::ensureDelaunayByEdgeFlips(const VertInd iV1)
 {
     TriInd iTopo, n1, n2, n3, n4;
     VertInd iV2, iV3, iV4;
@@ -1253,8 +1191,8 @@ void Triangulation<T, TNearPointLocator>::ensureDelaunayByEdgeFlips(
  *                      \|/
  *                       v2
  */
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::edgeFlipInfo(
+template <typename T>
+void Triangulation<T>::edgeFlipInfo(
     const TriInd iT,
     const VertInd iV1,
     TriInd& iTopo,
@@ -1319,10 +1257,8 @@ void Triangulation<T, TNearPointLocator>::edgeFlipInfo(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isSameOriginalEdge(
-    const Edge& e1,
-    const Edge& e2) const
+template <typename T>
+bool Triangulation<T>::isSameOriginalEdge(const Edge& e1, const Edge& e2) const
 {
     if(!fixedEdges.count(e1) || !fixedEdges.count(e2))
         return false;
@@ -1356,8 +1292,8 @@ bool Triangulation<T, TNearPointLocator>::isSameOriginalEdge(
  *                      \|/
  *                       v2
  */
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isFlipNeeded(
+template <typename T>
+bool Triangulation<T>::isFlipNeeded(
     const VertInd iV1,
     const VertInd iV2,
     const VertInd iV3,
@@ -1425,10 +1361,8 @@ bool Triangulation<T, TNearPointLocator>::isFlipNeeded(
  *               \|/
  *                v2
  */
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::flipEdge(
-    const TriInd iT,
-    const TriInd iTopo)
+template <typename T>
+void Triangulation<T>::flipEdge(const TriInd iT, const TriInd iTopo)
 {
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     if(m_callbackHandler)
@@ -1470,8 +1404,8 @@ void Triangulation<T, TNearPointLocator>::flipEdge(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isRefinementNeeded(
+template <typename T>
+bool Triangulation<T>::isRefinementNeeded(
     const Triangle& tri,
     const RefinementCriterion::Enum refinementCriterion,
     const T refinementThreshold) const
@@ -1490,8 +1424,8 @@ bool Triangulation<T, TNearPointLocator>::isRefinementNeeded(
     return false;
 }
 
-template <typename T, typename TNearPointLocator>
-T Triangulation<T, TNearPointLocator>::triangleBadness(
+template <typename T>
+T Triangulation<T>::triangleBadness(
     const Triangle& tri,
     const RefinementCriterion::Enum refinementCriterion) const
 {
@@ -1503,9 +1437,8 @@ T Triangulation<T, TNearPointLocator>::triangleBadness(
                : area(a, b, c);
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isSmallestAngleFixed(
-    const Triangle& tri) const
+template <typename T>
+bool Triangulation<T>::isSmallestAngleFixed(const Triangle& tri) const
 {
     Index iApex(0);
     T shortestSqLen = distanceSquared(
@@ -1526,9 +1459,8 @@ bool Triangulation<T, TNearPointLocator>::isSmallestAngleFixed(
            fixedEdges.count(Edge(apex, tri.vertices[cw(iApex)]));
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isEdgeEncroached(
-    const Edge& edge) const
+template <typename T>
+bool Triangulation<T>::isEdgeEncroached(const Edge& edge) const
 {
     TriInd iT, iTopo;
     tie(iT, iTopo) = edgeTriangles(edge.v1(), edge.v2());
@@ -1541,17 +1473,16 @@ bool Triangulation<T, TNearPointLocator>::isEdgeEncroached(
            detail::isEncroachingOnEdge(vertices[v2], edgeStart, edgeEnd);
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isEdgeEncroachedBy(
-    const Edge& edge,
-    const V2d<T>& v) const
+template <typename T>
+bool Triangulation<T>::isEdgeEncroachedBy(const Edge& edge, const V2d<T>& v)
+    const
 {
     return detail::isEncroachingOnEdge(
         v, vertices[edge.v1()], vertices[edge.v2()]);
 }
 
-template <typename T, typename TNearPointLocator>
-EdgeVec Triangulation<T, TNearPointLocator>::findEncroachedFixedEdges() const
+template <typename T>
+EdgeVec Triangulation<T>::findEncroachedFixedEdges() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -1573,8 +1504,8 @@ EdgeVec Triangulation<T, TNearPointLocator>::findEncroachedFixedEdges() const
     return encroachedEdges;
 }
 
-template <typename T, typename TNearPointLocator>
-TriIndVec Triangulation<T, TNearPointLocator>::findUnrefinedTriangles(
+template <typename T>
+TriIndVec Triangulation<T>::findUnrefinedTriangles(
     const RefinementCriterion::Enum refinementCriterion,
     const T refinementThreshold) const
 {
@@ -1591,10 +1522,9 @@ TriIndVec Triangulation<T, TNearPointLocator>::findUnrefinedTriangles(
     return unrefinedTriangles;
 }
 
-template <typename T, typename TNearPointLocator>
-EdgeVec Triangulation<T, TNearPointLocator>::edgesEncroachedBy(
-    const V2d<T>& v,
-    const TriInd iT) const
+template <typename T>
+EdgeVec
+Triangulation<T>::edgesEncroachedBy(const V2d<T>& v, const TriInd iT) const
 {
     /*
      * A fixed edge not yet encroached by an existing vertex can only be
@@ -1640,8 +1570,8 @@ EdgeVec Triangulation<T, TNearPointLocator>::edgesEncroachedBy(
     return encroachedEdges;
 }
 
-template <typename T, typename TNearPointLocator>
-TriIndVec Triangulation<T, TNearPointLocator>::resolveEncroachedEdges(
+template <typename T>
+TriIndVec Triangulation<T>::resolveEncroachedEdges(
     EdgeQueue encroachedEdges,
     VertInd& remainingVertexBudget,
     const VertInd steinerVerticesOffset,
@@ -1705,8 +1635,8 @@ TriIndVec Triangulation<T, TNearPointLocator>::resolveEncroachedEdges(
     return badTriangles;
 }
 
-template <typename T, typename TNearPointLocator>
-OptionalVertInd Triangulation<T, TNearPointLocator>::splitEncroachedEdge(
+template <typename T>
+OptionalVertInd Triangulation<T>::splitEncroachedEdge(
     const Edge edge,
     const VertInd steinerVerticesOffset,
     TriIndUSet* const toEraseOrNull,
@@ -1781,8 +1711,8 @@ OptionalVertInd Triangulation<T, TNearPointLocator>::splitEncroachedEdge(
  *               \|/
  *                v2
  */
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::flipEdge(
+template <typename T>
+void Triangulation<T>::flipEdge(
     const TriInd iT,
     const TriInd iTopo,
     const VertInd v1,
@@ -1833,10 +1763,8 @@ void Triangulation<T, TNearPointLocator>::flipEdge(
  *          v1 ___________________ v2
  *                     n1
  */
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertexInsideTriangle(
-    VertInd v,
-    TriInd iT)
+template <typename T>
+void Triangulation<T>::insertVertexInsideTriangle(VertInd v, TriInd iT)
 {
     const TriInd iNewT1 = addTriangle();
     const TriInd iNewT2 = addTriangle();
@@ -1882,8 +1810,8 @@ void Triangulation<T, TNearPointLocator>::insertVertexInsideTriangle(
  *                   \|/
  *   T2 (bottom)      v3
  */
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertexOnEdge(
+template <typename T>
+void Triangulation<T>::insertVertexOnEdge(
     VertInd v,
     TriInd iT1,
     TriInd iT2,
@@ -1935,9 +1863,8 @@ void Triangulation<T, TNearPointLocator>::insertVertexOnEdge(
     m_triStack.push_back(iTnew1);
 }
 
-template <typename T, typename TNearPointLocator>
-array<TriInd, 2>
-Triangulation<T, TNearPointLocator>::trianglesAt(const V2d<T>& pos) const
+template <typename T>
+array<TriInd, 2> Triangulation<T>::trianglesAt(const V2d<T>& pos) const
 {
     array<TriInd, 2> out = {noNeighbor, noNeighbor};
     for(TriInd i = TriInd(0); i < TriInd(triangles.size()); ++i)
@@ -1959,8 +1886,8 @@ Triangulation<T, TNearPointLocator>::trianglesAt(const V2d<T>& pos) const
     return out;
 }
 
-template <typename T, typename TNearPointLocator>
-OptionalTriInd Triangulation<T, TNearPointLocator>::walkTriangles(
+template <typename T>
+OptionalTriInd Triangulation<T>::walkTriangles(
     const VertInd startVertex,
     const V2d<T>& pos) const
 {
@@ -2001,8 +1928,8 @@ OptionalTriInd Triangulation<T, TNearPointLocator>::walkTriangles(
     return isOutside ? OptionalTriInd(noNeighbor) : OptionalTriInd(currTri);
 }
 
-template <typename T, typename TNearPointLocator>
-array<TriInd, 2> Triangulation<T, TNearPointLocator>::walkingSearchTrianglesAt(
+template <typename T>
+array<TriInd, 2> Triangulation<T>::walkingSearchTrianglesAt(
     const VertInd iV,
     const VertInd startVertex) const
 {
@@ -2044,8 +1971,8 @@ array<TriInd, 2> Triangulation<T, TNearPointLocator>::walkingSearchTrianglesAt(
     return out;
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::changeNeighbor(
+template <typename T>
+void Triangulation<T>::changeNeighbor(
     const TriInd iT,
     const TriInd oldNeighbor,
     const TriInd newNeighbor)
@@ -2063,8 +1990,8 @@ void Triangulation<T, TNearPointLocator>::changeNeighbor(
         nn[2] = newNeighbor;
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::changeNeighbor(
+template <typename T>
+void Triangulation<T>::changeNeighbor(
     const TriInd iT,
     const VertInd iVedge1,
     const VertInd iVedge2,
@@ -2075,8 +2002,8 @@ void Triangulation<T, TNearPointLocator>::changeNeighbor(
     t.neighbors[edgeNeighborInd(t.vertices, iVedge1, iVedge2)] = newNeighbor;
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::triangulatePseudoPolygon(
+template <typename T>
+void Triangulation<T>::triangulatePseudoPolygon(
     const std::vector<VertInd>& poly,
     unordered_map<Edge, TriInd>& outerTris,
     TriInd iT,
@@ -2100,8 +2027,8 @@ void Triangulation<T, TNearPointLocator>::triangulatePseudoPolygon(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::triangulatePseudoPolygonIteration(
+template <typename T>
+void Triangulation<T>::triangulatePseudoPolygonIteration(
     const std::vector<VertInd>& poly,
     unordered_map<Edge, TriInd>& outerTris,
     std::vector<TriInd>& trianglesToReuse,
@@ -2176,8 +2103,8 @@ void Triangulation<T, TNearPointLocator>::triangulatePseudoPolygonIteration(
     setAdjacentTriangle(c, iT);
 }
 
-template <typename T, typename TNearPointLocator>
-IndexSizeType Triangulation<T, TNearPointLocator>::findDelaunayPoint(
+template <typename T>
+IndexSizeType Triangulation<T>::findDelaunayPoint(
     const std::vector<VertInd>& poly,
     const IndexSizeType iA,
     const IndexSizeType iB) const
@@ -2200,23 +2127,21 @@ IndexSizeType Triangulation<T, TNearPointLocator>::findDelaunayPoint(
     return out;
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertices(
-    const std::vector<V2d<T> >& newVertices)
+template <typename T>
+void Triangulation<T>::insertVertices(const std::vector<V2d<T> >& newVertices)
 {
     return insertVertices(
         newVertices.begin(), newVertices.end(), getX_V2d<T>, getY_V2d<T>);
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::isFinalized() const
+template <typename T>
+bool Triangulation<T>::isFinalized() const
 {
     return m_vertTris.empty() && !vertices.empty();
 }
 
-template <typename T, typename TNearPointLocator>
-unordered_map<TriInd, LayerDepth>
-Triangulation<T, TNearPointLocator>::peelLayer(
+template <typename T>
+unordered_map<TriInd, LayerDepth> Triangulation<T>::peelLayer(
     std::stack<TriInd> seeds,
     const LayerDepth layerDepth,
     std::vector<LayerDepth>& triDepths) const
@@ -2251,9 +2176,8 @@ Triangulation<T, TNearPointLocator>::peelLayer(
     return behindBoundary;
 }
 
-template <typename T, typename TNearPointLocator>
-std::vector<LayerDepth>
-Triangulation<T, TNearPointLocator>::calculateTriangleDepths() const
+template <typename T>
+std::vector<LayerDepth> Triangulation<T>::calculateTriangleDepths() const
 {
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
@@ -2287,19 +2211,21 @@ Triangulation<T, TNearPointLocator>::calculateTriangleDepths() const
 }
 
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::setCallbackHandler(
-    ICallbackHandler* callbackHandler)
+template <typename T>
+void Triangulation<T>::setCallbackHandler(ICallbackHandler* callbackHandler)
 {
     m_callbackHandler = callbackHandler;
 }
 #endif
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertices_AsProvided(
-    VertInd superGeomVertCount)
+template <typename T>
+void Triangulation<T>::insertVertices_Hilbert(VertInd superGeomVertCount)
 {
-    for(VertInd iV = superGeomVertCount; iV < vertices.size(); ++iV)
+    const std::vector<VertInd> order =
+        detail::hilbertBRIOOrder(vertices, superGeomVertCount);
+    VertInd walkStart(0); // previous vertex is close; first: super-triangle
+    typedef std::vector<VertInd>::const_iterator It;
+    for(It it = order.begin(); it != order.end(); ++it)
     {
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
         if(m_callbackHandler && m_callbackHandler->isAbortCalculation())
@@ -2307,228 +2233,14 @@ void Triangulation<T, TNearPointLocator>::insertVertices_AsProvided(
             return;
         }
 #endif
-        insertVertex(iV);
+        insertVertex(*it, walkStart);
+        walkStart = *it;
     }
-}
-
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertices_Randomized(
-    VertInd superGeomVertCount)
-{
-    std::size_t vertexCount = vertices.size() - superGeomVertCount;
-    std::vector<VertInd> ii(vertexCount);
-    detail::iota(ii.begin(), ii.end(), superGeomVertCount);
-    detail::random_shuffle(ii.begin(), ii.end());
-    for(std::vector<VertInd>::iterator it = ii.begin(); it != ii.end(); ++it)
-    {
-#ifdef CDT_ENABLE_CALLBACK_HANDLER
-        if(m_callbackHandler && m_callbackHandler->isAbortCalculation())
-        {
-            return;
-        }
-#endif
-        insertVertex(*it);
-    }
-}
-
-namespace detail
-{
-
-// log2 implementation backwards compatible with pre c++11
-template <typename T>
-inline double log2_bc(T x)
-{
-#ifdef CDT_CXX11_IS_SUPPORTED
-    return std::log2(x);
-#else
-    static double log2_constant = std::log(2.0);
-    return std::log(static_cast<double>(x)) / log2_constant;
-#endif
-}
-
-/// Since KD-tree bulk load builds a balanced tree the maximum length of a
-/// queue can be pre-calculated: it is calculated as size of a completely
-/// filled tree layer plus the number of the nodes on a completely filled
-/// layer that have two children.
-inline std::size_t maxQueueLengthBFSKDTree(const std::size_t vertexCount)
-{
-    const int filledLayerPow2 =
-        static_cast<int>(std::floor(log2_bc(vertexCount)) - 1);
-    const std::size_t nodesInFilledTree =
-        static_cast<std::size_t>(std::pow(2., filledLayerPow2 + 1) - 1);
-    const std::size_t nodesInLastFilledLayer =
-        static_cast<std::size_t>(std::pow(2., filledLayerPow2));
-    const std::size_t nodesInLastLayer = vertexCount - nodesInFilledTree;
-    return nodesInLastLayer >= nodesInLastFilledLayer
-               ? nodesInLastFilledLayer + nodesInLastLayer -
-                     nodesInLastFilledLayer
-               : nodesInLastFilledLayer;
 }
 
 template <typename T>
-class FixedCapacityQueue
-{
-public:
-    FixedCapacityQueue(const std::size_t capacity)
-        : m_vec(capacity)
-        , m_front(m_vec.begin())
-        , m_back(m_vec.begin())
-        , m_size(0)
-    {}
-    bool empty() const
-    {
-        return m_size == 0;
-    }
-    const T& front() const
-    {
-        return *m_front;
-    }
-    void pop()
-    {
-        assert(m_size > 0);
-        ++m_front;
-        if(m_front == m_vec.end())
-            m_front = m_vec.begin();
-        --m_size;
-    }
-    void push(const T& t)
-    {
-        assert(m_size < m_vec.size());
-        *m_back = t;
-        ++m_back;
-        if(m_back == m_vec.end())
-            m_back = m_vec.begin();
-        ++m_size;
-    }
-#ifdef CDT_CXX11_IS_SUPPORTED
-    void push(const T&& t)
-    {
-        assert(m_size < m_vec.size());
-        *m_back = t;
-        ++m_back;
-        if(m_back == m_vec.end())
-            m_back = m_vec.begin();
-        ++m_size;
-    }
-#endif
-private:
-    std::vector<T> m_vec;
-    typename std::vector<T>::iterator m_front;
-    typename std::vector<T>::iterator m_back;
-    std::size_t m_size;
-};
-
-template <typename T>
-class less_than_x
-{
-    const std::vector<V2d<T> >& m_vertices;
-
-public:
-    less_than_x(const std::vector<V2d<T> >& vertices)
-        : m_vertices(vertices)
-    {}
-    bool operator()(const VertInd a, const VertInd b) const
-    {
-        return m_vertices[a].x < m_vertices[b].x;
-    }
-};
-
-template <typename T>
-class less_than_y
-{
-    const std::vector<V2d<T> >& m_vertices;
-
-public:
-    less_than_y(const std::vector<V2d<T> >& vertices)
-        : m_vertices(vertices)
-    {}
-    bool operator()(const VertInd a, const VertInd b) const
-    {
-        return m_vertices[a].y < m_vertices[b].y;
-    }
-};
-
-} // namespace detail
-
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::insertVertices_KDTreeBFS(
-    VertInd superGeomVertCount,
-    Box2d<T> box)
-{
-    // calculate original indices
-    const VertInd vertexCount(verticesCount() - superGeomVertCount);
-    if(vertexCount <= VertInd(0))
-        return;
-    std::vector<VertInd> ii(vertexCount);
-    detail::iota(ii.begin(), ii.end(), superGeomVertCount);
-
-    typedef std::vector<VertInd>::iterator It;
-    detail::FixedCapacityQueue<tuple<It, It, V2d<T>, V2d<T>, VertInd> > queue(
-        detail::maxQueueLengthBFSKDTree(vertexCount));
-    queue.push(make_tuple(ii.begin(), ii.end(), box.min, box.max, VertInd(0)));
-
-    It first, last;
-    V2d<T> newBoxMin, newBoxMax;
-    VertInd parent, mid;
-
-    const detail::less_than_x<T> cmpX(vertices);
-    const detail::less_than_y<T> cmpY(vertices);
-
-    while(!queue.empty())
-    {
-#ifdef CDT_ENABLE_CALLBACK_HANDLER
-        if(m_callbackHandler && m_callbackHandler->isAbortCalculation())
-        {
-            return;
-        }
-#endif
-        tie(first, last, box.min, box.max, parent) = queue.front();
-        queue.pop();
-        assert(first != last);
-
-        const std::ptrdiff_t len = std::distance(first, last);
-        if(len == 1)
-        {
-            insertVertex(*first, parent);
-            continue;
-        }
-        const It midIt = first + len / 2;
-        if(box.max.x - box.min.x >= box.max.y - box.min.y)
-        {
-            detail::portable_nth_element(first, midIt, last, cmpX);
-            mid = *midIt;
-            const T split = vertices[mid].x;
-            newBoxMin.x = split;
-            newBoxMin.y = box.min.y;
-            newBoxMax.x = split;
-            newBoxMax.y = box.max.y;
-        }
-        else
-        {
-            detail::portable_nth_element(first, midIt, last, cmpY);
-            mid = *midIt;
-            const T split = vertices[mid].y;
-            newBoxMin.x = box.min.x;
-            newBoxMin.y = split;
-            newBoxMax.x = box.max.x;
-            newBoxMax.y = split;
-        }
-        insertVertex(mid, parent);
-        if(first != midIt)
-        {
-            queue.push(make_tuple(first, midIt, box.min, newBoxMax, mid));
-        }
-        if(midIt + 1 != last)
-        {
-            queue.push(make_tuple(midIt + 1, last, newBoxMin, box.max, mid));
-        }
-    }
-}
-
-template <typename T, typename TNearPointLocator>
-std::pair<TriInd, TriInd> Triangulation<T, TNearPointLocator>::edgeTriangles(
-    const VertInd a,
-    const VertInd b) const
+std::pair<TriInd, TriInd>
+Triangulation<T>::edgeTriangles(const VertInd a, const VertInd b) const
 {
     const TriInd triStart = m_vertTris[a];
     assert(triStart != noNeighbor);
@@ -2548,18 +2260,15 @@ std::pair<TriInd, TriInd> Triangulation<T, TNearPointLocator>::edgeTriangles(
     return std::make_pair(noNeighbor, noNeighbor);
 }
 
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::hasEdge(
-    const VertInd a,
-    const VertInd b) const
+template <typename T>
+bool Triangulation<T>::hasEdge(const VertInd a, const VertInd b) const
 {
     return edgeTriangles(a, b).first != invalidIndexSizeType;
 }
 
-template <typename T, typename TNearPointLocator>
-VertInd Triangulation<T, TNearPointLocator>::opposedVertexOnEdge(
-    const Edge& edge,
-    const T tolerance) const
+template <typename T>
+VertInd
+Triangulation<T>::opposedVertexOnEdge(const Edge& edge, const T tolerance) const
 {
     if(fixedEdges.count(edge))
         return noVertex;
@@ -2584,8 +2293,8 @@ VertInd Triangulation<T, TNearPointLocator>::opposedVertexOnEdge(
 /// Checks whether vertex v has a fixed edge, other than excludeEdge, incident
 /// to it at a small angle: recognizes a subsegment endpoint as a shared corner
 /// even after v's segments have already been split.
-template <typename T, typename TNearPointLocator>
-bool Triangulation<T, TNearPointLocator>::hasAnotherFixedEdgeAtSmallAngle(
+template <typename T>
+bool Triangulation<T>::hasAnotherFixedEdgeAtSmallAngle(
     const VertInd v,
     const Edge& excludeEdge) const
 {
@@ -2613,10 +2322,8 @@ bool Triangulation<T, TNearPointLocator>::hasAnotherFixedEdgeAtSmallAngle(
     return false;
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::setAdjacentTriangle(
-    const VertInd v,
-    const TriInd t)
+template <typename T>
+void Triangulation<T>::setAdjacentTriangle(const VertInd v, const TriInd t)
 {
     assert(t != noNeighbor);
     m_vertTris[v] = t;
@@ -2625,8 +2332,8 @@ void Triangulation<T, TNearPointLocator>::setAdjacentTriangle(
         triangles[t].vertices[2] == v);
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::pivotVertexTriangleCW(const VertInd v)
+template <typename T>
+void Triangulation<T>::pivotVertexTriangleCW(const VertInd v)
 {
     assert(m_vertTris[v] != noNeighbor);
     m_vertTris[v] = triangles[m_vertTris[v]].next(v).first;
@@ -2637,24 +2344,8 @@ void Triangulation<T, TNearPointLocator>::pivotVertexTriangleCW(const VertInd v)
         triangles[m_vertTris[v]].vertices[2] == v);
 }
 
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::tryAddVertexToLocator(const VertInd v)
-{
-    if(!m_nearPtLocator.empty()) // only if locator is initialized already
-        m_nearPtLocator.addPoint(v, vertices);
-}
-
-template <typename T, typename TNearPointLocator>
-void Triangulation<T, TNearPointLocator>::tryInitNearestPointLocator()
-{
-    if(!vertices.empty() && m_nearPtLocator.empty())
-    {
-        m_nearPtLocator.initialize(vertices);
-    }
-}
-
-template <typename T, typename TNearPointLocator>
-Unrefined Triangulation<T, TNearPointLocator>::refineTriangles(
+template <typename T>
+Unrefined Triangulation<T>::refineTriangles(
     const VertInd maxVerticesToInsert,
     const RefinementCriterion::Enum refinementCriterion,
     const T refinementThreshold,
@@ -2684,9 +2375,9 @@ Unrefined Triangulation<T, TNearPointLocator>::refineTriangles(
     return Unrefined();
 }
 
-template <typename T, typename TNearPointLocator>
+template <typename T>
 template <typename TQueue>
-Unrefined Triangulation<T, TNearPointLocator>::refineTriangles(
+Unrefined Triangulation<T>::refineTriangles(
     const VertInd maxVerticesToInsert,
     const RefinementCriterion::Enum refinementCriterion,
     const T refinementThreshold,

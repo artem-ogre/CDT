@@ -15,7 +15,6 @@
 #include <iostream>
 #include <map>
 #include <numeric>
-#include <random>
 #include <sstream>
 
 using namespace CDT;
@@ -50,8 +49,8 @@ bool operator<(const Triangle& lhs, const Triangle& rhs)
 namespace
 {
 
-template <typename T, typename TNearPointLocator>
-EdgeUSet extractAllEdges(const CDT::Triangulation<T, TNearPointLocator>& cdt)
+template <typename T>
+EdgeUSet extractAllEdges(const CDT::Triangulation<T>& cdt)
 {
     EdgeUSet out;
     for(const auto& t : cdt.triangles)
@@ -144,20 +143,16 @@ void saveInputToFile(
     }
 }
 
-template <typename T, typename TNearPointLocator>
-void inputFromFile(
-    CDT::Triangulation<T, TNearPointLocator>& cdt,
-    const std::string& filename)
+template <typename T>
+void inputFromFile(CDT::Triangulation<T>& cdt, const std::string& filename)
 {
     const auto [vv, ee] = readInputFromFile<T>(filename);
     cdt.insertVertices(vv);
     cdt.insertEdges(ee);
 }
 
-template <typename T, typename TNearPointLocator>
-void saveToOff(
-    const std::string& filename,
-    const CDT::Triangulation<T, TNearPointLocator>& cdt)
+template <typename T>
+void saveToOff(const std::string& filename, const CDT::Triangulation<T>& cdt)
 {
     std::ofstream fout(filename);
     if(!fout.is_open())
@@ -266,8 +261,8 @@ struct TriangulationTopo
 
     TriangulationTopo() = default;
 
-    template <typename T, typename TNearPointLocator>
-    TriangulationTopo(const Triangulation<T, TNearPointLocator>& cdt)
+    template <typename T>
+    TriangulationTopo(const Triangulation<T>& cdt)
         : triangles(cdt.triangles)
         , fixedEdges(cdt.fixedEdges.begin(), cdt.fixedEdges.end())
         , overlapCount(cdt.overlapCount.begin(), cdt.overlapCount.end())
@@ -399,18 +394,18 @@ struct TriangulationTopo
     }
 };
 
-template <typename T, typename TNearPointLocator>
-std::string topologyString(const CDT::Triangulation<T, TNearPointLocator>& cdt)
+template <typename T>
+std::string topologyString(const CDT::Triangulation<T>& cdt)
 {
     std::ostringstream out;
     TriangulationTopo(cdt).write(out);
     return out.str();
 }
 
-template <typename T, typename TNearPointLocator>
+template <typename T>
 void topologyToFile(
     const std::string& filename,
-    const CDT::Triangulation<T, TNearPointLocator>& cdt)
+    const CDT::Triangulation<T>& cdt)
 {
     std::ofstream out(filename);
     TriangulationTopo(cdt).write(out);
@@ -432,7 +427,6 @@ TEMPLATE_LIST_TEST_CASE(
     const auto [vv, ee] =
         readInputFromFile<TestType>("inputs/corner cases.txt");
     auto cdt = Triangulation<TestType>(
-        CDT::VertexInsertionOrder::Auto,
         CDT::IntersectingConstraintEdges::TryResolve,
         0.);
     cdt.insertVertices(vv);
@@ -451,18 +445,6 @@ TEMPLATE_LIST_TEST_CASE(
 
 namespace
 {
-
-std::string to_string(const VertexInsertionOrder::Enum& vio)
-{
-    switch(vio)
-    {
-    case VertexInsertionOrder::AsProvided:
-        return "as-provided";
-    case VertexInsertionOrder::Auto:
-        return "auto";
-    }
-    ENHANCED_THROW(std::runtime_error, "Reached unreachable");
-}
 
 std::string to_string(const IntersectingConstraintEdges::Enum& ice)
 {
@@ -528,15 +510,13 @@ TEMPLATE_LIST_TEST_CASE(
             ? sizeof(TestType) == sizeof(double) ? "f64_" : "f32_"
             : "";
 
-    const auto order =
-        GENERATE(VertexInsertionOrder::AsProvided, VertexInsertionOrder::Auto);
     const auto intersectingEdgesStrategy = GENERATE(
         IntersectingConstraintEdges::NotAllowed,
         IntersectingConstraintEdges::TryResolve);
     const auto minDistToConstraintEdge = 0.;
 
     auto cdt = Triangulation<TestType>(
-        order, intersectingEdgesStrategy, minDistToConstraintEdge);
+        intersectingEdgesStrategy, minDistToConstraintEdge);
     const auto [vv, ee] = readInputFromFile<TestType>("inputs/" + inputFile);
     const DuplicatesInfo di = FindDuplicates<TestType>(
         vv.begin(), vv.end(), getX_V2d<TestType>, getY_V2d<TestType>);
@@ -548,10 +528,9 @@ TEMPLATE_LIST_TEST_CASE(
     REQUIRE(CDT::eachVertexHasNeighborTriangle(cdt));
 
     // make true to update expected files (development purposes only)
-    const auto outputFileBase = "expected/" +
-                                inputFile.substr(0, inputFile.size() - 4) +
-                                "__" + typeString + to_string(order) + "_" +
-                                to_string(intersectingEdgesStrategy);
+    const auto outputFileBase =
+        "expected/" + inputFile.substr(0, inputFile.size() - 4) + "__" +
+        typeString + to_string(intersectingEdgesStrategy);
     SECTION("With super-triangle")
     {
         const auto outFile = outputFileBase + "_all.txt";
@@ -627,13 +606,12 @@ TEMPLATE_LIST_TEST_CASE(
             ? sizeof(TestType) == sizeof(double) ? "f64_" : "f32_"
             : "";
 
-    const auto order = VertexInsertionOrder::Auto;
     const auto intersectingEdgesStrategy =
         IntersectingConstraintEdges::NotAllowed;
     const auto minDistToConstraintEdge = 0.;
 
     auto cdt = Triangulation<TestType>(
-        order, intersectingEdgesStrategy, minDistToConstraintEdge);
+        intersectingEdgesStrategy, minDistToConstraintEdge);
     const auto [vv, ee] = readInputFromFile<TestType>("inputs/" + inputFile);
     const DuplicatesInfo di = FindDuplicates<TestType>(
         vv.begin(), vv.end(), getX_V2d<TestType>, getY_V2d<TestType>);
@@ -646,8 +624,7 @@ TEMPLATE_LIST_TEST_CASE(
     // make true to update expected files (development purposes only)
     const auto outputFileBase =
         "expected/" + inputFile.substr(0, inputFile.size() - 4) +
-        "__conforming_" + typeString + to_string(order) + "_" +
-        to_string(intersectingEdgesStrategy);
+        "__conforming_" + typeString + to_string(intersectingEdgesStrategy);
     {
         const auto outFile = outputFileBase + "_auto.txt";
         INFO("Output file is '" + outFile + "'");
@@ -718,13 +695,12 @@ TEMPLATE_LIST_TEST_CASE("Ground truth tests: crossing edges", "", CoordTypes)
         "crossing-edges.txt",
         "issue-148-crossing-edges.txt");
 
-    const auto order = VertexInsertionOrder::Auto;
     const auto intersectingEdgesStrategy =
         IntersectingConstraintEdges::TryResolve;
     const auto minDistToConstraintEdge = 0.;
 
     auto cdt = Triangulation<TestType>(
-        order, intersectingEdgesStrategy, minDistToConstraintEdge);
+        intersectingEdgesStrategy, minDistToConstraintEdge);
     const auto [vv, ee] = readInputFromFile<TestType>("inputs/" + inputFile);
     const DuplicatesInfo di = FindDuplicates<TestType>(
         vv.begin(), vv.end(), getX_V2d<TestType>, getY_V2d<TestType>);
@@ -737,10 +713,9 @@ TEMPLATE_LIST_TEST_CASE("Ground truth tests: crossing edges", "", CoordTypes)
     REQUIRE(CDT::verifyTopology(cdt));
     REQUIRE(CDT::eachVertexHasNeighborTriangle(cdt));
     // make true to update expected files (development purposes only)
-    const auto outputFileBase = "expected/" +
-                                inputFile.substr(0, inputFile.size() - 4) +
-                                "__" + triangulationType + to_string(order) +
-                                "_" + to_string(intersectingEdgesStrategy);
+    const auto outputFileBase =
+        "expected/" + inputFile.substr(0, inputFile.size() - 4) + "__" +
+        triangulationType + to_string(intersectingEdgesStrategy);
     {
         const auto outFile = outputFileBase + "_all.txt";
         INFO("Output file is '" + outFile + "'");
@@ -756,7 +731,6 @@ TEMPLATE_LIST_TEST_CASE("Inserting vertices in two batches", "", CoordTypes)
     const auto [vv, ee] =
         readInputFromFile<TestType>("inputs/Constrained Sweden.txt");
     auto cdt = Triangulation<TestType>(
-        CDT::VertexInsertionOrder::Auto,
         CDT::IntersectingConstraintEdges::TryResolve,
         0.);
     cdt.insertVertices(vv);
@@ -767,7 +741,6 @@ TEMPLATE_LIST_TEST_CASE("Inserting vertices in two batches", "", CoordTypes)
     const auto vv_lo = Vertices<TestType>(vv.begin(), vv.begin() + halfSize);
     const auto vv_hi = Vertices<TestType>(vv.begin() + halfSize, vv.end());
     auto cdtBatches = Triangulation<TestType>(
-        CDT::VertexInsertionOrder::Auto,
         CDT::IntersectingConstraintEdges::TryResolve,
         0.);
     cdtBatches.insertVertices(vv_lo);
@@ -786,27 +759,14 @@ TEMPLATE_LIST_TEST_CASE("Benchmarks", "[benchmark][.]", CoordTypes)
         std::vector<Edge> ee;
         tie(vv, ee) =
             readInputFromFile<TestType>("inputs/Constrained Sweden.txt");
-        BENCHMARK("Constrained Sweden (vertices only): As Provided")
+        BENCHMARK("Constrained Sweden (vertices only)")
         {
-            auto cdt =
-                Triangulation<TestType>(VertexInsertionOrder::AsProvided);
+            auto cdt = Triangulation<TestType>();
             cdt.insertVertices(vv);
         };
-        BENCHMARK("Constrained Sweden (vertices only): Auto")
+        BENCHMARK("Constrained Sweden")
         {
-            auto cdt = Triangulation<TestType>(VertexInsertionOrder::Auto);
-            cdt.insertVertices(vv);
-        };
-        BENCHMARK("Constrained Sweden: As Provided")
-        {
-            auto cdt =
-                Triangulation<TestType>(VertexInsertionOrder::AsProvided);
-            cdt.insertVertices(vv);
-            cdt.insertEdges(ee);
-        };
-        BENCHMARK("Constrained Sweden: Auto")
-        {
-            auto cdt = Triangulation<TestType>(VertexInsertionOrder::Auto);
+            auto cdt = Triangulation<TestType>();
             cdt.insertVertices(vv);
             cdt.insertEdges(ee);
         };
@@ -817,18 +777,16 @@ TEST_CASE("Don't flip constraint edge when resolving intersection", "")
 {
     const auto inputFile =
         std::string("dont_flip_constraint_when_resolving_intersection.txt");
-    const auto order = VertexInsertionOrder::AsProvided;
     const auto intersectingEdgesStrategy =
         IntersectingConstraintEdges::TryResolve;
     const auto minDistToConstraintEdge = 1e-6;
     const auto outFile = "expected/" +
                          inputFile.substr(0, inputFile.size() - 4) + "__f64_" +
-                         to_string(order) + "_" +
                          to_string(intersectingEdgesStrategy) + "_all.txt";
 
     const auto [vv, ee] = readInputFromFile<double>("inputs/" + inputFile);
     auto cdt = Triangulation<double>(
-        order, intersectingEdgesStrategy, minDistToConstraintEdge);
+        intersectingEdgesStrategy, minDistToConstraintEdge);
     cdt.insertVertices(vv);
     cdt.insertEdges(ee);
     REQUIRE(CDT::verifyTopology(cdt));
@@ -847,18 +805,16 @@ TEST_CASE(
     "")
 {
     const auto inputFile = std::string("HangingIntersection.txt");
-    const auto order = VertexInsertionOrder::Auto;
     const auto intersectingEdgesStrategy =
         IntersectingConstraintEdges::TryResolve;
     const auto minDistToConstraintEdge = 1e-6;
     const auto outFile = "expected/" +
                          inputFile.substr(0, inputFile.size() - 4) + "__f64_" +
-                         to_string(order) + "_" +
                          to_string(intersectingEdgesStrategy) + "_all.txt";
 
     const auto [vv, ee] = readInputFromFile<double>("inputs/" + inputFile);
     auto cdt = Triangulation<double>(
-        order, intersectingEdgesStrategy, minDistToConstraintEdge);
+        intersectingEdgesStrategy, minDistToConstraintEdge);
     cdt.insertVertices(vv);
     cdt.insertEdges(ee);
     REQUIRE(CDT::verifyTopology(cdt));
@@ -874,18 +830,16 @@ TEST_CASE(
 TEST_CASE("Regression: multiple hanging edges", "")
 {
     const auto inputFile = std::string("HangingIntersection.txt");
-    const auto order = VertexInsertionOrder::Auto;
     const auto intersectingEdgesStrategy =
         IntersectingConstraintEdges::TryResolve;
     const auto minDistToConstraintEdge = 1e-6;
     const auto outFile = "expected/" +
                          inputFile.substr(0, inputFile.size() - 4) + "__f64_" +
-                         to_string(order) + "_" +
                          to_string(intersectingEdgesStrategy) + "_all.txt";
 
     const auto [vv, ee] = readInputFromFile<double>("inputs/" + inputFile);
     auto cdt = Triangulation<double>(
-        order, intersectingEdgesStrategy, minDistToConstraintEdge);
+        intersectingEdgesStrategy, minDistToConstraintEdge);
     cdt.insertVertices(vv);
     cdt.insertEdges(ee);
     REQUIRE(CDT::verifyTopology(cdt));
@@ -902,7 +856,7 @@ TEST_CASE("Regression test", "")
 {
     const auto inputFile = std::string("debug2.txt");
     const auto [vv, ee] = readInputFromFile<double>("inputs/" + inputFile);
-    auto cdt = Triangulation<double>(VertexInsertionOrder::Auto);
+    auto cdt = Triangulation<double>();
     cdt.insertVertices(vv);
     cdt.insertEdges(ee);
     REQUIRE(CDT::verifyTopology(cdt));
@@ -1096,7 +1050,7 @@ TEST_CASE("Callbacks test: count number of callback calls")
     REQUIRE(CDT::verifyTopology(cdt));
     REQUIRE(callbackHandler.nAddedVertices == 32);
     REQUIRE(callbackHandler.nAddedVertices == vv.size() + CDT::nSuperTriVerts);
-    REQUIRE(callbackHandler.nModifiedTriangles == 168);
+    REQUIRE(callbackHandler.nModifiedTriangles == 217);
     REQUIRE(callbackHandler.nAddedTriangles == 59);
     REQUIRE(callbackHandler.nAddedTriangles == vv.size() * 2 + 1);
     REQUIRE(callbackHandler.nAddedEdges == ee.size());
@@ -1337,7 +1291,6 @@ TEST_CASE(
     {
         CallbackHandler callbackHandler;
         auto cdt = Triangulation<double>(
-            VertexInsertionOrder::Auto,
             IntersectingConstraintEdges::TryResolve,
             1e-6);
         cdt.setCallbackHandler(&callbackHandler);
@@ -1359,100 +1312,6 @@ TEST_CASE(
 }
 
 #endif
-
-TEST_CASE("KDtree regression (#200)")
-{
-    const auto target = V2d<double>(153.63, -30.09);
-    const auto points = std::vector<V2d<double> >{
-        V2d<double>(168.67, -122.39), // approx distance to target: 93.52
-        V2d<double>(-25.12, 109.06),  // approx distance to target: 226.53
-        V2d<double>(178.36, 40.75),   // approx distance to target: 75.03
-        V2d<double>(161.07, 86.2),    // approx distance to target: 116.53
-    };
-
-    auto tree = KDTree::KDTree<double, 1, 32, 32>(
-        V2d<double>(-180, -180), V2d<double>(180, 180));
-    double min_distance = std::numeric_limits<double>::max();
-    for(VertInd i(0); i < points.size(); ++i)
-    {
-        tree.insert(i, points);
-        min_distance = std::min(min_distance, distance(target, points[i]));
-    }
-
-    const auto [matchVec, matchIdx] = tree.nearest(target, points);
-    REQUIRE(min_distance == distance(target, points[matchIdx]));
-}
-
-TEST_CASE("KDtree nearest point query", "[KDTree]")
-{
-    using Coord = double;
-    using Point = V2d<Coord>;
-
-    std::vector<Point> points = {
-        {0.0, 0.0}, {1.0, 1.0}, {2.0, 2.0}, {3.0, 3.0}};
-
-    KDTree::KDTree<Coord, 1, 32, 32> tree;
-    for(VertInd i(0); i < points.size(); ++i)
-        tree.insert(i, points);
-
-    SECTION("Exact match")
-    {
-        auto result = tree.nearest(Point{1.0, 1.0}, points);
-        REQUIRE(result.second == 1);
-        REQUIRE(result.first == Point{1.0, 1.0});
-    }
-
-    SECTION("Nearest to midpoint")
-    {
-        auto result = tree.nearest(Point{1.4, 1.4}, points);
-        REQUIRE(result.second == 1); // Closest to point {1.0, 1.0}
-    }
-
-    SECTION("Nearest at the edge")
-    {
-        auto result = tree.nearest(Point{3.1, 3.1}, points);
-        REQUIRE(result.second == 3); // Closest to point {3.0, 3.0}
-    }
-}
-
-TEST_CASE("KDTree nearest stress test", "[KDTree]")
-{
-    constexpr size_t NumPoints = 100;
-    constexpr size_t NumQueries = 1000;
-
-    std::vector<V2d<double> > points;
-    points.reserve(NumPoints);
-
-    std::mt19937 rng(42); // deterministic
-    std::uniform_real_distribution<double> dist(-1000.0, 1000.0);
-
-    for(size_t i = 0; i < NumPoints; ++i)
-        points.emplace_back(dist(rng), dist(rng));
-
-    KDTree::KDTree<double, 8, 64, 64> tree;
-    for(VertInd i(0); i < points.size(); ++i)
-        tree.insert(i, points);
-
-    for(size_t q = 0; q < NumQueries; ++q)
-    {
-        const V2d<double> target(dist(rng), dist(rng));
-        const auto nearestIdx = tree.nearest(target, points).second;
-
-        auto minDistSq = std::numeric_limits<double>::max();
-        VertInd expectedIdx(0);
-
-        for(VertInd i(0); i < points.size(); ++i)
-        {
-            const auto distSq = distanceSquared(points[i], target);
-            if(distSq < minDistSq)
-            {
-                minDistSq = distSq;
-                expectedIdx = i;
-            }
-        }
-        REQUIRE(nearestIdx == expectedIdx);
-    }
-}
 
 TEST_CASE("Regression test #204: inserting vertex on fixed edge", "")
 {
@@ -1519,7 +1378,6 @@ TEST_CASE("Regression test #212: near-endpoint constraints intersection", "")
         // previously corrupted the triangulation (out-of-bounds access),
         // now reported as an exception
         auto cdt = Triangulation<float>(
-            VertexInsertionOrder::Auto,
             IntersectingConstraintEdges::TryResolve,
             0.0f);
         cdt.insertVertices(vertices);
@@ -1528,7 +1386,6 @@ TEST_CASE("Regression test #212: near-endpoint constraints intersection", "")
     SECTION("Non-zero min. distance to constraint edge: resolved by snapping")
     {
         auto cdt = Triangulation<float>(
-            VertexInsertionOrder::Auto,
             IntersectingConstraintEdges::TryResolve,
             1e-4f);
         cdt.insertVertices(vertices);
@@ -1546,7 +1403,6 @@ TEST_CASE("Regression test #211: near-degenerate constraints intersection", "")
     // instead of crashing.
     const auto in = readInputFromFile<double>("inputs/issue-211.txt");
     auto cdt = Triangulation<double>(
-        VertexInsertionOrder::Auto,
         IntersectingConstraintEdges::TryResolve,
         5e-17);
     cdt.insertVertices(in.first);
@@ -1577,7 +1433,6 @@ TEST_CASE("Duplicated constraint edge with intersecting constraints", "")
         {VertInd(0), VertInd(3)}, // duplicate
     };
     auto cdt = Triangulation<double>(
-        VertexInsertionOrder::Auto,
         IntersectingConstraintEdges::TryResolve,
         0.0);
     cdt.insertVertices(vertices);
@@ -1592,7 +1447,6 @@ TEST_CASE("Regression test #230: vertex near existing constraint edge", "")
     const auto in = readInputFromFile<double>("inputs/issue-230.txt");
     const bool isConforming = GENERATE(false, true);
     auto cdt = Triangulation<double>(
-        VertexInsertionOrder::AsProvided,
         IntersectingConstraintEdges::NotAllowed,
         1e-3);
     cdt.insertVertices(in.first);
@@ -1679,7 +1533,6 @@ TEST_CASE("Vertex near existing edge but outside its diametral circle", "")
     const std::vector<Edge> edges = {{VertInd(0), VertInd(1)}};
     const bool isConforming = GENERATE(false, true);
     auto cdt = Triangulation<double>(
-        VertexInsertionOrder::AsProvided,
         IntersectingConstraintEdges::NotAllowed,
         1e-3);
     cdt.insertVertices(vertices);
@@ -2076,7 +1929,6 @@ TEST_CASE(
         {VertInd(2), VertInd(5)},
     };
     auto cdt = Triangulation<double>(
-        VertexInsertionOrder::Auto,
         IntersectingConstraintEdges::TryResolve,
         1e-8);
     cdt.insertVertices(vertices);
@@ -2151,7 +2003,6 @@ TEST_CASE("Ruppert refinement makes no triangle out of one input edge", "")
     CAPTURE(fileName);
     const auto [vv, ee] = readInputFromFile<double>(fileName);
     auto cdt = Triangulation<double>(
-        VertexInsertionOrder::Auto,
         IntersectingConstraintEdges::TryResolve,
         1e-6);
     cdt.insertVertices(vv);
@@ -2178,7 +2029,6 @@ TEST_CASE("Ruppert refinement skips a circumcenter that lands on a vertex", "")
     for(int deg = 15; deg <= 30; ++deg)
     {
         auto cdt = Triangulation<double>(
-            VertexInsertionOrder::Auto,
             IntersectingConstraintEdges::TryResolve,
             1e-9);
         cdt.insertVertices(vv);
@@ -2365,7 +2215,6 @@ TEST_CASE(
     const auto [vv, ee] =
         readInputFromFile<double>("inputs/Constrained Sweden.txt");
     auto cdt = Triangulation<double>(
-        VertexInsertionOrder::Auto,
         IntersectingConstraintEdges::TryResolve,
         1e-6);
     cdt.insertVertices(vv);

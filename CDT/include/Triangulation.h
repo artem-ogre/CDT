@@ -11,7 +11,6 @@
 #define CDT_vW1vZ0lO8rS4gY4uI4fB
 
 #include "CDTUtils.h"
-#include "LocatorKDTree.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -28,31 +27,6 @@ namespace CDT
 
 /// @addtogroup API
 /// @{
-
-/**
- * Enum of strategies specifying order in which a range of vertices is inserted
- * @note VertexInsertionOrder::Randomized will only randomize order of
- * inserting in triangulation, vertex indices will be preserved as they were
- * specified in the final triangulation
- */
-struct CDT_EXPORT VertexInsertionOrder
-{
-    /**
-     * The Enum itself
-     * @note needed to pre c++11 compilers that don't support 'class enum'
-     */
-    enum Enum
-    {
-        /**
-         * Automatic insertion order optimized for better performance
-         * @details breadth-first traversal of a Kd-tree for initial bulk-load,
-         * randomized for subsequent insertions
-         */
-        Auto,
-        /// insert vertices in same order they are provided
-        AsProvided,
-    };
-};
 
 /**
  * Enum of strategies for treating intersecting constraint edges
@@ -542,11 +516,8 @@ public:
  * Data structure representing a 2D constrained Delaunay triangulation
  *
  * @tparam T type of vertex coordinates (e.g., float, double)
- * @tparam TNearPointLocator class providing locating near point for efficiently
- * inserting new points. Provides methods: 'addPoint(vPos, iV)' and
- * 'nearPoint(vPos) -> iV'
  */
-template <typename T, typename TNearPointLocator = LocatorKDTree<T> >
+template <typename T>
 class CDT_EXPORT Triangulation
 {
 public:
@@ -576,12 +547,6 @@ public:
     Triangulation();
     /**
      * Constructor
-     * @param vertexInsertionOrder strategy used for ordering vertex insertions
-     */
-    explicit Triangulation(VertexInsertionOrder::Enum vertexInsertionOrder);
-    /**
-     * Constructor
-     * @param vertexInsertionOrder strategy used for ordering vertex insertions
      * @param intersectingEdgesStrategy strategy for treating intersecting
      * constraint edges
      * @param minDistToConstraintEdge distance within which point is considered
@@ -589,23 +554,6 @@ public:
      * triangulation.
      */
     Triangulation(
-        VertexInsertionOrder::Enum vertexInsertionOrder,
-        IntersectingConstraintEdges::Enum intersectingEdgesStrategy,
-        T minDistToConstraintEdge);
-    /**
-     * Constructor
-     * @param vertexInsertionOrder strategy used for ordering vertex insertions
-     * @param nearPtLocator class providing locating near point for efficiently
-     * inserting new points
-     * @param intersectingEdgesStrategy strategy for treating intersecting
-     * constraint edges
-     * @param minDistToConstraintEdge distance within which point is considered
-     * to be lying on a constraint edge. Used when adding constraints to the
-     * triangulation.
-     */
-    Triangulation(
-        VertexInsertionOrder::Enum vertexInsertionOrder,
-        const TNearPointLocator& nearPtLocator,
         IntersectingConstraintEdges::Enum intersectingEdgesStrategy,
         T minDistToConstraintEdge);
     /**
@@ -968,11 +916,11 @@ private:
     /*____ Detail __*/
     void addSuperTriangle(const Box2d<T>& box);
     void addNewVertex(const V2d<T>& pos, TriInd iT);
-    void insertVertex(VertInd iVert);
     void insertVertex(VertInd iVert, VertInd walkStart);
     void ensureDelaunayByEdgeFlips(VertInd iV1);
     /// Flip fixed edges and return a list of flipped fixed edges
-    std::vector<Edge> insertVertex_FlipFixedEdges(VertInd iV1);
+    std::vector<Edge>
+    insertVertex_FlipFixedEdges(VertInd iV1, VertInd walkStart);
 
     /// State for an iteration of triangulate pseudo-polygon
     typedef tuple<IndexSizeType, IndexSizeType, TriInd, TriInd, Index>
@@ -1249,9 +1197,7 @@ private:
         LayerDepth layerDepth,
         std::vector<LayerDepth>& triDepths) const;
 
-    void insertVertices_AsProvided(VertInd superGeomVertCount);
-    void insertVertices_Randomized(VertInd superGeomVertCount);
-    void insertVertices_KDTreeBFS(VertInd superGeomVertCount, Box2d<T> box);
+    void insertVertices_Hilbert(VertInd superGeomVertCount);
     std::pair<TriInd, TriInd> edgeTriangles(VertInd a, VertInd b) const;
     bool hasEdge(VertInd a, VertInd b) const;
     /// Vertex opposed to a non-fixed edge that lies on it within tolerance
@@ -1260,14 +1206,7 @@ private:
     hasAnotherFixedEdgeAtSmallAngle(VertInd v, const Edge& excludeEdge) const;
     void setAdjacentTriangle(const VertInd v, const TriInd t);
     void pivotVertexTriangleCW(VertInd v);
-    /// Add vertex to nearest-point locator if locator is initialized
-    void tryAddVertexToLocator(const VertInd v);
-    /// Perform lazy initialization of nearest-point locator after the Kd-tree
-    /// BFS bulk load if necessary
-    void tryInitNearestPointLocator();
 
-    TNearPointLocator m_nearPtLocator;
-    VertexInsertionOrder::Enum m_vertexInsertionOrder;
     IntersectingConstraintEdges::Enum m_intersectingEdgesStrategy;
     T m_minDistToConstraintEdge;
     TriIndVec m_vertTris; /// one triangle adjacent to each vertex
@@ -1280,67 +1219,15 @@ private:
 /// @}
 /// @}
 
-namespace detail
-{
-
-/// SplitMix64  pseudo-random number generator
-struct SplitMix64RandGen
-{
-    typedef unsigned long long uint64; ///< uint64 type
-    uint64 m_state;                    ///< PRNG's state
-    /// constructor
-    explicit SplitMix64RandGen(uint64 state)
-        : m_state(state)
-    {}
-    /// default constructor
-    explicit SplitMix64RandGen()
-        : m_state(0)
-    {}
-    /// functor's operator
-    uint64 operator()()
-    {
-        uint64 z = (m_state += 0x9e3779b97f4a7c15);
-        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9;
-        z = (z ^ (z >> 27)) * 0x94d049bb133111eb;
-        return z ^ (z >> 31);
-    }
-};
-
-/// backport from c++11
-template <class RandomIt>
-void random_shuffle(RandomIt first, RandomIt last)
-{
-    detail::SplitMix64RandGen prng;
-    typename std::iterator_traits<RandomIt>::difference_type i, n;
-    n = last - first;
-    for(i = n - 1; i > 0; --i)
-    {
-        std::swap(first[i], first[prng() % (i + 1)]);
-    }
-}
-
-/// backport from c++11
-template <class ForwardIt, class T>
-void iota(ForwardIt first, ForwardIt last, T value)
-{
-    while(first != last)
-    {
-        *first++ = value;
-        ++value;
-    }
-}
-
-} // namespace detail
-
 //-----------------------
 // Triangulation methods
 //-----------------------
-template <typename T, typename TNearPointLocator>
+template <typename T>
 template <
     typename TVertexIter,
     typename TGetVertexCoordX,
     typename TGetVertexCoordY>
-void Triangulation<T, TNearPointLocator>::insertVertices(
+void Triangulation<T>::insertVertices(
     const TVertexIter first,
     const TVertexIter last,
     TGetVertexCoordX getX,
@@ -1390,22 +1277,12 @@ void Triangulation<T, TNearPointLocator>::insertVertices(
         box.envelopPoints(first, last, getX, getY);
         addSuperTriangle(box);
     }
-    tryInitNearestPointLocator();
     const VertInd nExistingVerts = verticesCount();
 
     for(TVertexIter it = first; it != last; ++it)
         addNewVertex(V2d<T>(getX(*it), getY(*it)), noNeighbor);
 
-    switch(m_vertexInsertionOrder)
-    {
-    case VertexInsertionOrder::AsProvided:
-        insertVertices_AsProvided(nExistingVerts);
-        break;
-    case VertexInsertionOrder::Auto:
-        isFirstTime ? insertVertices_KDTreeBFS(nExistingVerts, box)
-                    : insertVertices_Randomized(nExistingVerts);
-        break;
-    }
+    insertVertices_Hilbert(nExistingVerts);
 
 // make sure pre-allocation was correct
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
@@ -1421,12 +1298,12 @@ void Triangulation<T, TNearPointLocator>::insertVertices(
 #endif
 }
 
-template <typename T, typename TNearPointLocator>
+template <typename T>
 template <
     typename TEdgeIter,
     typename TGetEdgeVertexStart,
     typename TGetEdgeVertexEnd>
-void Triangulation<T, TNearPointLocator>::insertEdges(
+void Triangulation<T>::insertEdges(
     TEdgeIter first,
     const TEdgeIter last,
     TGetEdgeVertexStart getStart,
@@ -1453,12 +1330,12 @@ void Triangulation<T, TNearPointLocator>::insertEdges(
     }
 }
 
-template <typename T, typename TNearPointLocator>
+template <typename T>
 template <
     typename TEdgeIter,
     typename TGetEdgeVertexStart,
     typename TGetEdgeVertexEnd>
-void Triangulation<T, TNearPointLocator>::conformToEdges(
+void Triangulation<T>::conformToEdges(
     TEdgeIter first,
     const TEdgeIter last,
     TGetEdgeVertexStart getStart,
@@ -1467,7 +1344,6 @@ void Triangulation<T, TNearPointLocator>::conformToEdges(
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
 
-    tryInitNearestPointLocator();
     // state shared between different runs for performance gains
     std::vector<ConformToEdgeTask> remaining;
     for(; first != last; ++first)
