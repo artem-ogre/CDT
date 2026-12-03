@@ -158,7 +158,6 @@ public:
         , m_refinementCriterion(CDT::RefinementCriterion::SmallestAngle)
         , m_refinementThreshold(20.0)
         , m_refinementOrder(CDT::RefinementOrder::FIFO)
-        , m_vertexInsertionOrder(CDT::VertexInsertionOrder::Auto)
         , m_intersectingEdgesStrategy(
               CDT::IntersectingConstraintEdges::TryResolve)
         , m_minDistToConstraintEdge(1e-6)
@@ -207,20 +206,6 @@ public slots:
     void setMinDistToConstraintEdge(double tolerance)
     {
         m_minDistToConstraintEdge = tolerance;
-        updateCDT();
-    }
-
-    void setVertexInsertionOrder(int index)
-    {
-        switch(index)
-        {
-        case 0:
-            m_vertexInsertionOrder = CDT::VertexInsertionOrder::Auto;
-            break;
-        case 1:
-            m_vertexInsertionOrder = CDT::VertexInsertionOrder::AsProvided;
-            break;
-        }
         updateCDT();
     }
 
@@ -444,9 +429,7 @@ private:
         m_unrefinedTris.clear();
         m_unrefinedEdges.clear();
         m_cdt = Triangulation(
-            m_vertexInsertionOrder,
-            m_intersectingEdgesStrategy,
-            m_minDistToConstraintEdge);
+            m_intersectingEdgesStrategy, m_minDistToConstraintEdge);
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
         m_triTracker.init(m_ptLimit, m_edgeLimit);
         m_cdt.setCallbackHandler(&m_triTracker);
@@ -701,8 +684,6 @@ private:
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
             const bool isColorModified =
                 m_finalizeType == FinalizeTriangulation::DontFinalize &&
-                m_vertexInsertionOrder ==
-                    CDT::VertexInsertionOrder::AsProvided &&
                 m_triTracker.modifiedTris().count(iT);
             if(isColorModified)
                 p.setBrush(modifiedTrianglesBrushColor);
@@ -887,7 +868,6 @@ private:
     CDT::RefinementCriterion::Enum m_refinementCriterion;
     CoordType m_refinementThreshold; // degrees if SmallestAngle, else raw area
     CDT::RefinementOrder::Enum m_refinementOrder;
-    CDT::VertexInsertionOrder::Enum m_vertexInsertionOrder;
     CDT::IntersectingConstraintEdges::Enum m_intersectingEdgesStrategy;
     CoordType m_minDistToConstraintEdge;
     TriangulationType m_triangulationType;
@@ -926,15 +906,6 @@ public:
             SIGNAL(itemDoubleClicked(QListWidgetItem*)),
             m_cdtWidget,
             SLOT(buildCDT(QListWidgetItem*)));
-
-        QComboBox* vOrder = new QComboBox;
-        vOrder->addItem("Auto");
-        vOrder->addItem("AsProvided");
-        connect(
-            vOrder,
-            SIGNAL(currentIndexChanged(int)),
-            m_cdtWidget,
-            SLOT(setVertexInsertionOrder(int)));
 
         QComboBox* isecStrategy = new QComboBox;
         isecStrategy->addItem("NotAllowed");
@@ -988,7 +959,6 @@ public:
             SLOT(setFixDuplicates(int)));
 
         QFormLayout* triangulationConfig = new QFormLayout;
-        triangulationConfig->addRow(new QLabel("vertexInsertionOrder"), vOrder);
         triangulationConfig->addRow(
             new QLabel("intersectingEdgesStrategy"), isecStrategy);
         triangulationConfig->addRow(

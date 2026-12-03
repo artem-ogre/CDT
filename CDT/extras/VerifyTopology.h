@@ -26,10 +26,9 @@ namespace CDT
  *  - each of triangle's vertices has triangle as adjacent
  *
  * @tparam T type of vertex coordinates (e.g., float, double)
- * @tparam TNearPointLocator class providing locating near point for efficiently
  */
-template <typename T, typename TNearPointLocator>
-inline bool verifyTopology(const CDT::Triangulation<T, TNearPointLocator>& cdt)
+template <typename T>
+inline bool verifyTopology(const CDT::Triangulation<T>& cdt)
 {
     // Check if vertices' adjacent triangles contain vertex
     const VerticesTriangles vertTris = calculateTrianglesByVertex(
@@ -77,8 +76,8 @@ inline bool verifyTopology(const CDT::Triangulation<T, TNearPointLocator>& cdt)
 /// Check that every triangle is wound counter-clockwise: degenerate and
 /// inverted triangles are topologically consistent, so #verifyTopology misses
 /// them
-template <typename T, typename TNearPointLocator>
-inline bool verifyWinding(const CDT::Triangulation<T, TNearPointLocator>& cdt)
+template <typename T>
+inline bool verifyWinding(const CDT::Triangulation<T>& cdt)
 {
     typedef TriangleVec::const_iterator Cit;
     for(Cit t = cdt.triangles.begin(); t != cdt.triangles.end(); ++t)
@@ -95,9 +94,8 @@ inline bool verifyWinding(const CDT::Triangulation<T, TNearPointLocator>& cdt)
 }
 
 /// Check that each vertex has a neighbor triangle
-template <typename T, typename TNearPointLocator>
-inline bool eachVertexHasNeighborTriangle(
-    const CDT::Triangulation<T, TNearPointLocator>& cdt)
+template <typename T>
+inline bool eachVertexHasNeighborTriangle(const CDT::Triangulation<T>& cdt)
 {
     const TriIndVec& vertTris = cdt.VertTrisInternal();
     typedef TriIndVec::const_iterator TriIndCit;

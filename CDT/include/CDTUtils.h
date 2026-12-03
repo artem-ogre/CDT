@@ -591,6 +591,29 @@ touchesSuperTriangle(const Triangle& t);
 namespace detail
 {
 
+/// SplitMix64  pseudo-random number generator
+struct SplitMix64RandGen
+{
+    typedef unsigned long long uint64; ///< uint64 type
+    uint64 m_state;                    ///< PRNG's state
+    /// constructor
+    explicit SplitMix64RandGen(uint64 state)
+        : m_state(state)
+    {}
+    /// default constructor
+    explicit SplitMix64RandGen()
+        : m_state(0)
+    {}
+    /// functor's operator
+    uint64 operator()()
+    {
+        uint64 z = (m_state += 0x9e3779b97f4a7c15);
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111eb;
+        return z ^ (z >> 31);
+    }
+};
+
 /// Check if vertex V is encroaching on diametral circle of an edge
 template <typename T>
 bool isEncroachingOnEdge(

@@ -108,8 +108,7 @@ if(CDT_USE_AS_COMPILED_LIBRARY)
         include/CDT.h
         include/CDTUtils.h
         include/Triangulation.h
-        include/KDTree.h
-        include/LocatorKDTree.h
+        include/HilbertSort.h
         include/remove_at.hpp
         include/CDT.hpp
         include/CDTUtils.hpp
@@ -201,7 +200,7 @@ install(
 install(EXPORT ${PROJECT_NAME}Config NAMESPACE CDT:: DESTINATION cmake)
 
 install(
-  FILES LICENSE LICENSE-predicates.txt LICENSE-LLVM.txt
+  FILES LICENSE LICENSE-predicates.txt
   DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/${PROJECT_NAME}
 )
 

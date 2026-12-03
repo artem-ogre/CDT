@@ -103,10 +103,8 @@ Some places can not be refined: e.g., a sharp angle between two constraint edges
 - Implementation closely follows incremental construction algorithm by Anglada <a href="#[1]">[1]</a>.
 - During the legalization, the cases
 when at least one vertex belongs to super-triangle are resolved using an approach as described in Žalik et al. <a href="#[2]">[2]</a>.
-- For finding a triangle that contains inserted point remembering randomized triangle walk is used <a href="#[3]">[3]</a>. To find the starting triangle for the walk the nearest point is found using a kd-tree with mid-split nodes.
-- Order in which vertices are inserted is controlled by `CDT::VertexInsertionOrder`: 
-  - `CDT::VertexInsertionOrder::Auto` uses breadth-first traversal of a Kd-tree for initial bulk-load <a href="#[4]">[4]</a> and randomized insertion order for the subsequent calls of `CDT::Triangulation::insertVertices`. Randomization improves performance and avoid worst-case scenarios. Generally vertex insertion with `CDT::VertexInsertionOrder::Auto` is faster.
-  - The original vertices order can be optied-in using `CDT::VertexInsertionOrder::AsProvided` when constructing a triangulation. 
+- For finding a triangle that contains inserted point remembering randomized triangle walk is used <a href="#[3]">[3]</a>. Each walk starts from the previously inserted vertex.
+- Vertices are inserted in randomized rounds, each 8x larger than the previous one, and every round is sorted along the Hilbert curve: biased randomized insertion order (BRIO) <a href="#[4]">[4]</a>. Randomization avoids worst-case scenarios; the Hilbert order keeps consecutive vertices close, so walks are short.
 - Refinement closely follows Ruppert's Delaunay refinement algorithm <a href="#[5]">[5]</a>. Encroached constraint edges are split before a circumcenter is inserted. At input corners with a small angle the edges are split on concentric shells (powers of two) so that refinement terminates.
 
 **Pre-conditions:**
@@ -358,7 +356,7 @@ For Python bindings check-out [PythonCDT](https://github.com/artem-ogre/PythonCD
 - [Karl Åkerblom](https://github.com/kalleakerblom)
 - [baiwenlei](https://github.com/baiwenlei): dragging and zooming in the viewer
 - [Bärbel Holm](https://github.com/eisbaerli): removing duplicates and re-mapping edges
-- [Andre Fecteau](https://github.com/AndreFecteau): benchmarking, profiling, and providing a kd-tree implementation a derivative of which is included in CDT
+- [Andre Fecteau](https://github.com/AndreFecteau): benchmarking, profiling, and providing a kd-tree implementation a derivative of which was included in CDT
 - [msokalski](https://github.com/msokalski): algorithm discussions and suggestions, bug finding
 - [alkonior](https://github.com/alkonior): finding, reproducing, and reporting a bug ([#142](https://github.com/artem-ogre/CDT/issues/142))
 - [ldcMasa](https://github.com/ldcMasa): finding compilation issue ([#144](https://github.com/artem-ogre/CDT/issues/144))
@@ -383,7 +381,6 @@ Any feedback and contributions are welcome.
 
 CDT includes third-party code under other licenses:
 - [`predicates.h`](../CDT/include/predicates.h): BSD-3-Clause, see [LICENSE-predicates.txt](../CDT/LICENSE-predicates.txt)
-- [`portable_nth_element.hpp`](../CDT/include/portable_nth_element.hpp): Apache-2.0 WITH LLVM-exception, see [LICENSE-LLVM.txt](../CDT/LICENSE-LLVM.txt)
 
 For attribution you can use the following template:
 ```
@@ -428,11 +425,12 @@ Issue 2,
 Pages 181-199,
 2002
 
-<a name="[4]">[4]</a> Liu, Jianfei & Yan, Jinhui & Lo, S..
-A new insertion sequence for incremental Delaunay triangulation.
-_Acta Mechanica Sinica_,
-Volume 29,
-2013
+<a name="[4]">[4]</a> Nina Amenta, Sunghee Choi, Günter Rote,
+Incremental constructions con BRIO,
+_Proceedings of the 19th Annual Symposium on Computational Geometry_,
+Pages 211-219,
+2003,
+DOI 10.1145/777792.777824.
 
 <a name="[5]">[5]</a> Jim Ruppert,
 A Delaunay refinement algorithm for quality 2-dimensional mesh generation,
