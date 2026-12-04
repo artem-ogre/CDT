@@ -426,13 +426,12 @@ bool Triangulation<T>::isEdgeSplitVertexValid(
 {
     // quadrilateral of the two triangles, CCW: v2 and v4 end the split edge
     const Triangle& t1 = triangles[iT];
-    const Index i = opposedVertexInd(t1.neighbors, iTopo);
+    const Index i = t1.opposedVertexInd(iTopo);
     const V2d<T>& v1 = vertices[t1.vertices[i]];
     const V2d<T>& v2 = vertices[t1.vertices[ccw(i)]];
     const V2d<T>& v4 = vertices[t1.vertices[cw(i)]];
     const Triangle& t2 = triangles[iTopo];
-    const V2d<T>& v3 =
-        vertices[t2.vertices[opposedVertexInd(t2.neighbors, iT)]];
+    const V2d<T>& v3 = vertices[t2.vertices[t2.opposedVertexInd(iT)]];
     return locatePointLine(splitVert, v1, v2) == PtLineLocation::Left &&
            locatePointLine(splitVert, v2, v3) == PtLineLocation::Left &&
            locatePointLine(splitVert, v3, v4) == PtLineLocation::Left &&
@@ -582,7 +581,7 @@ void Triangulation<T>::insertEdgeIteration(
     if(tris.first != noNeighbor)
     {
         Triangle& tA = triangles[tris.first];
-        const Index iInA = vertexInd(tA.vertices, iA);
+        const Index iInA = tA.vertexInd(iA);
         if(tA.isEdgeFixed(iInA))
             ++overlapCount[edge];
         else
@@ -597,7 +596,7 @@ void Triangulation<T>::insertEdgeIteration(
             }
             tA.fixEdge(iInA);
             Triangle& tB = triangles[tris.second];
-            tB.fixEdge(vertexInd(tB.vertices, iB));
+            tB.fixEdge(tB.vertexInd(iB));
         }
         if(edge != originalEdge)
             detail::insert_unique(pieceToOriginals[edge], originalEdge);
@@ -641,23 +640,22 @@ void Triangulation<T>::insertEdgeIteration(
         outerTris,
         crossedMask,
         iVL,
-        edgeNeighbor(t, iA, iVL));
+        t.edgeNeighbor(iA, iVL));
     detail::extendPseudoPolygon(
         polyR,
         outerSlotsR,
         outerTris,
         crossedMask,
         iVR,
-        edgeNeighbor(t, iA, iVR));
+        t.edgeNeighbor(iA, iVR));
     VertInd iV = iA;
 
     while(!t.containsVertex(iB))
     {
-        const TriInd iTopo = opposedTriangle(t, iV);
+        const TriInd iTopo = t.opposedTriangle(iV);
         const Triangle& tOpo = triangleAt(iTopo);
-        const VertInd iVopo = opposedVertex(tOpo, iT);
-        const bool crossesFixed =
-            t.isEdgeFixed(edgeNeighborInd(t.vertices, iVL, iVR));
+        const VertInd iVopo = tOpo.opposedVertex(iT);
+        const bool crossesFixed = t.isEdgeFixed(t.edgeInd(iVL, iVR));
 
         switch(m_intersectingEdgesStrategy)
         {
@@ -705,7 +703,7 @@ void Triangulation<T>::insertEdgeIteration(
                 outerTris,
                 crossedMask,
                 iVopo,
-                edgeNeighbor(tOpo, polyL.back(), iVopo));
+                tOpo.edgeNeighbor(polyL.back(), iVopo));
             iV = iVL;
             iVL = iVopo;
         }
@@ -717,7 +715,7 @@ void Triangulation<T>::insertEdgeIteration(
                 outerTris,
                 crossedMask,
                 iVopo,
-                edgeNeighbor(tOpo, polyR.back(), iVopo));
+                tOpo.edgeNeighbor(polyR.back(), iVopo));
             iV = iVR;
             iVR = iVopo;
         }
@@ -735,14 +733,14 @@ void Triangulation<T>::insertEdgeIteration(
         outerTris,
         crossedMask,
         iB,
-        edgeNeighbor(t, polyL.back(), iB));
+        t.edgeNeighbor(polyL.back(), iB));
     detail::extendPseudoPolygon(
         polyR,
         outerSlotsR,
         outerTris,
         crossedMask,
         iB,
-        edgeNeighbor(t, polyR.back(), iB));
+        t.edgeNeighbor(polyR.back(), iB));
 
     assert(!intersected.empty());
     // make sure start/end vertices have a valid adjacent triangle
@@ -915,12 +913,11 @@ void Triangulation<T>::conformToEdgeIteration(
     while(std::find(t.vertices.begin(), t.vertices.end(), iB) ==
           t.vertices.end())
     {
-        const TriInd iTopo = opposedTriangle(t, iV);
+        const TriInd iTopo = t.opposedTriangle(iV);
         const Triangle& tOpo = triangleAt(iTopo);
-        const VertInd iVopo = opposedVertex(tOpo, iT);
+        const VertInd iVopo = tOpo.opposedVertex(iT);
         const V2d<T> vOpo = vertices[iVopo];
-        const bool crossesFixed =
-            t.isEdgeFixed(edgeNeighborInd(t.vertices, iVleft, iVright));
+        const bool crossesFixed = t.isEdgeFixed(t.edgeInd(iVleft, iVright));
 
         switch(m_intersectingEdgesStrategy)
         {
@@ -1106,7 +1103,7 @@ tuple<TriInd, VertInd, VertInd> Triangulation<T>::intersectedTriangle(
     do
     {
         const Triangle t = triangles[iT];
-        const Index i = vertexInd(t.vertices, iA);
+        const Index i = t.vertexInd(iA);
         const VertInd iP2 = t.vertices[ccw(i)];
         const T orientP2 = orient2D(vertices[iP2], a, b);
         const PtLineLocation::Enum locP2 = classifyOrientation(orientP2);
@@ -1230,7 +1227,7 @@ std::vector<Edge> Triangulation<T>::insertVertex_FlipFixedEdges(
         {
             // if flipped edge is fixed, remember it
             const Triangle& t = triangles[iT];
-            if(t.isEdgeFixed(edgeNeighborInd(t.vertices, iV2, iV4)))
+            if(t.isEdgeFixed(t.edgeInd(iV2, iV4)))
                 flippedFixedEdges.push_back(Edge(iV2, iV4));
 
             flipEdge(iT, iTopo, iV1, iV2, iV3, iV4, n1, n2, n3, n4);
@@ -1470,8 +1467,8 @@ bool Triangulation<T>::isFlipBlockedByFixedEdges(
     const VertInd iV4,
     const bool doFlipFixedEdges) const
 {
-    const Index i1 = vertexInd(t.vertices, iV1);
-    const Index i3 = vertexInd(tOpo.vertices, iV3);
+    const Index i1 = t.vertexInd(iV1);
+    const Index i3 = tOpo.vertexInd(iV3);
     if(!doFlipFixedEdges && t.isEdgeFixed(ccw(i1)))
         return true; // the original edge is fixed
     // the flip would make a triangle out of two pieces of one input edge
@@ -1507,12 +1504,12 @@ void Triangulation<T>::flipEdge(const TriInd iT, const TriInd iTopo)
     const array<VertInd, 3>& triVs = t.vertices;
     const array<VertInd, 3>& triOpoVs = tOpo.vertices;
     // find vertices and neighbors
-    Index i = opposedVertexInd(t.neighbors, iTopo);
+    Index i = t.opposedVertexInd(iTopo);
     const VertInd v1 = triVs[i];
     const VertInd v2 = triVs[ccw(i)];
     const TriInd n1 = triNs[i];
     const TriInd n3 = triNs[cw(i)];
-    i = opposedVertexInd(tOpo.neighbors, iT);
+    i = tOpo.opposedVertexInd(iT);
     const VertInd v3 = triOpoVs[i];
     const VertInd v4 = triOpoVs[ccw(i)];
     const TriInd n4 = triOpoNs[i];
@@ -1579,8 +1576,8 @@ bool Triangulation<T>::isEdgeEncroached(const Edge& edge) const
     TriInd iT, iTopo;
     tie(iT, iTopo) = edgeTriangles(edge.v1(), edge.v2());
     assert(iT != noNeighbor && iTopo != noNeighbor);
-    const VertInd v1 = opposedVertex(triangles[iT], iTopo);
-    const VertInd v2 = opposedVertex(triangles[iTopo], iT);
+    const VertInd v1 = triangles[iT].opposedVertex(iTopo);
+    const VertInd v2 = triangles[iTopo].opposedVertex(iT);
     const V2d<T>& edgeStart = vertices[edge.v1()];
     const V2d<T>& edgeEnd = vertices[edge.v2()];
     return detail::isEncroachingOnEdge(vertices[v1], edgeStart, edgeEnd) ||
@@ -1850,8 +1847,8 @@ inline void Triangulation<T>::flipEdge(
     // fixedAB: edge vA-vB is fixed
     const Triangle& t = triangles[iT];       // v1, v2, v4
     const Triangle& tOpo = triangles[iTopo]; // v3, v4, v2
-    const Index i1 = vertexInd(t.vertices, v1);
-    const Index i3 = vertexInd(tOpo.vertices, v3);
+    const Index i1 = t.vertexInd(v1);
+    const Index i3 = tOpo.vertexInd(v3);
     const bool fixed12 = t.isEdgeFixed(i1);
     const bool fixed41 = t.isEdgeFixed(cw(i1));
     const bool fixed34 = tOpo.isEdgeFixed(i3);
@@ -1963,7 +1960,7 @@ void Triangulation<T>::insertVertexOnEdge(
 
     Triangle& t1 = triangles[iT1];
     Triangle& t2 = triangles[iT2];
-    Index i = opposedVertexInd(t1.neighbors, iT2);
+    Index i = t1.opposedVertexInd(iT2);
     const VertInd v1 = t1.vertices[i];
     const VertInd v2 = t1.vertices[ccw(i)];
     const TriInd n1 = t1.neighbors[i];
@@ -1972,7 +1969,7 @@ void Triangulation<T>::insertVertexOnEdge(
     const bool fixed12 = t1.isEdgeFixed(i);
     const bool fixed41 = t1.isEdgeFixed(cw(i));
     const bool fixedSplit = t1.isEdgeFixed(ccw(i));
-    i = opposedVertexInd(t2.neighbors, iT1);
+    i = t2.opposedVertexInd(iT1);
     const VertInd v3 = t2.vertices[i];
     const VertInd v4 = t2.vertices[ccw(i)];
     const TriInd n3 = t2.neighbors[i];
@@ -2147,7 +2144,7 @@ void Triangulation<T>::changeNeighbor(
 {
     assert(iT != noNeighbor);
     Triangle& t = triangles[iT];
-    t.neighbors[edgeNeighborInd(t.vertices, iVedge1, iVedge2)] = newNeighbor;
+    t.neighbors[t.edgeInd(iVedge1, iVedge2)] = newNeighbor;
 }
 
 template <typename T>
@@ -2389,7 +2386,7 @@ Triangulation<T>::edgeTriangles(const VertInd a, const VertInd b) const
     do
     {
         const Triangle& t = triangles[iT];
-        const Index i = vertexInd(t.vertices, a);
+        const Index i = t.vertexInd(a);
         const TriInd iTNext = t.neighbors[i];
         assert(iTNext != noNeighbor);
         if(t.vertices[ccw(i)] == b)
@@ -2412,7 +2409,7 @@ bool Triangulation<T>::isFixedEdge(const Edge& edge) const
     if(iT == noNeighbor)
         return false;
     const Triangle& t = triangles[iT];
-    return t.isEdgeFixed(vertexInd(t.vertices, edge.v1()));
+    return t.isEdgeFixed(t.vertexInd(edge.v1()));
 }
 
 template <typename T>
@@ -2421,8 +2418,8 @@ void Triangulation<T>::markFixedEdge(const Edge& edge)
     const std::pair<TriInd, TriInd> tt = edgeTriangles(edge.v1(), edge.v2());
     Triangle& t = triangles[tt.first];
     Triangle& tOpo = triangles[tt.second];
-    t.fixEdge(vertexInd(t.vertices, edge.v1()));
-    tOpo.fixEdge(vertexInd(tOpo.vertices, edge.v2()));
+    t.fixEdge(t.vertexInd(edge.v1()));
+    tOpo.fixEdge(tOpo.vertexInd(edge.v2()));
 }
 
 template <typename T>
@@ -2449,15 +2446,15 @@ Triangulation<T>::opposedVertexOnEdge(
     const T tolerance) const
 {
     const Triangle& t = triangles[tris.first];
-    const Index iInT = vertexInd(t.vertices, edge.v1());
+    const Index iInT = t.vertexInd(edge.v1());
     assert(t.vertices[ccw(iInT)] == edge.v2());
     if(t.isEdgeFixed(iInT))
         return noVertex;
     const V2d<T>& a = vertices[edge.v1()];
     const V2d<T>& b = vertices[edge.v2()];
     const VertInd opposed[] = {
-        opposedVertex(triangles[tris.first], tris.second),
-        opposedVertex(triangles[tris.second], tris.first)};
+        triangles[tris.first].opposedVertex(tris.second),
+        triangles[tris.second].opposedVertex(tris.first)};
     for(int i = 0; i < 2; ++i)
     {
         const V2d<T>& v = vertices[opposed[i]];
@@ -2491,8 +2488,7 @@ bool Triangulation<T>::hasAnotherFixedEdgeAtSmallAngle(
         VertInd iV;
         tie(iTNext, iV) = t.next(v);
         const Edge candidate(v, iV);
-        if(candidate != excludeEdge &&
-           t.isEdgeFixed(vertexInd(t.vertices, v)) &&
+        if(candidate != excludeEdge && t.isEdgeFixed(t.vertexInd(v)) &&
            detail::isAngleAtApexSmall(
                vertices[v], vertices[iVOther], vertices[iV]))
         {

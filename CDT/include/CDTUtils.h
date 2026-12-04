@@ -403,13 +403,15 @@ typedef std::queue<TriInd> TriIndQueue;           ///< Queue of triangles
 typedef unordered_set<Edge> EdgeUSet;             ///< Hash table of edges
 typedef unordered_map<TriInd, TriInd> TriIndUMap; ///< Triangle hash map
 
-/// Triangulation triangle (counter-clockwise winding)
-/*
- *      v3
- *      /\
- *   n3/  \n2
- *    /____\
- *  v1  n1  v2
+/**
+ * Triangulation triangle (counter-clockwise winding)
+ * @verbatim
+        v[2]
+         /\
+    n[2]/  \n[1]
+       /____\
+    v[0] n[0] v[1]
+   @endverbatim
  */
 struct CDT_EXPORT Triangle
 {
@@ -493,6 +495,90 @@ struct CDT_EXPORT Triangle
     {
         return std::find(vertices.begin(), vertices.end(), i) != vertices.end();
     }
+
+    /// Index of a vertex
+    Index vertexInd(const VertInd iV) const
+    {
+        assert(vertices[0] == iV || vertices[1] == iV || vertices[2] == iV);
+        if(vertices[0] == iV)
+            return Index(0);
+        if(vertices[1] == iV)
+            return Index(1);
+        return Index(2);
+    }
+
+    /// Index of the neighbor opposed to a vertex
+    Index opposedTriangleInd(const VertInd iV) const
+    {
+        assert(vertices[0] == iV || vertices[1] == iV || vertices[2] == iV);
+        if(vertices[0] == iV)
+            return Index(1);
+        if(vertices[1] == iV)
+            return Index(2);
+        return Index(0);
+    }
+
+    /// Index of the edge between two vertices, same as of its neighbor
+    Index edgeInd(const VertInd iV1, const VertInd iV2) const
+    {
+        assert(vertices[0] == iV1 || vertices[1] == iV1 || vertices[2] == iV1);
+        assert(vertices[0] == iV2 || vertices[1] == iV2 || vertices[2] == iV2);
+        assert(
+            (vertices[0] != iV1 && vertices[0] != iV2) ||
+            (vertices[1] != iV1 && vertices[1] != iV2) ||
+            (vertices[2] != iV1 && vertices[2] != iV2));
+        /*
+         *      v[2]
+         *       /\
+         *  n[2]/  \n[1]
+         *     /____\
+         *  v[0] n[0] v[1]
+         */
+        if(vertices[0] == iV1)
+        {
+            if(vertices[1] == iV2)
+                return Index(0);
+            return Index(2);
+        }
+        if(vertices[0] == iV2)
+        {
+            if(vertices[1] == iV1)
+                return Index(0);
+            return Index(2);
+        }
+        return Index(1);
+    }
+
+    /// Index of the vertex opposed to a neighbor
+    Index opposedVertexInd(const TriInd iTopo) const
+    {
+        assert(
+            neighbors[0] == iTopo || neighbors[1] == iTopo ||
+            neighbors[2] == iTopo);
+        if(neighbors[0] == iTopo)
+            return Index(2);
+        if(neighbors[1] == iTopo)
+            return Index(0);
+        return Index(1);
+    }
+
+    /// Neighbor opposed to a vertex
+    TriInd opposedTriangle(const VertInd iV) const
+    {
+        return neighbors[opposedTriangleInd(iV)];
+    }
+
+    /// Vertex opposed to a neighbor
+    VertInd opposedVertex(const TriInd iTopo) const
+    {
+        return vertices[opposedVertexInd(iTopo)];
+    }
+
+    /// Neighbor sharing the edge between two vertices
+    TriInd edgeNeighbor(const VertInd iV1, const VertInd iV2) const
+    {
+        return neighbors[edgeInd(iV1, iV2)];
+    }
 };
 
 typedef std::vector<Triangle> TriangleVec; ///< Vector of triangles
@@ -567,34 +653,6 @@ CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY Index opoNbr(Index vertIndex);
 
 /// Opposed vertex index from neighbor index
 CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY Index opoVrt(Index neighborIndex);
-
-/// Index of triangle's neighbor opposed to a vertex
-CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY Index
-opposedTriangleInd(const VerticesArr3& vv, VertInd iVert);
-
-/// Index of triangle's neighbor opposed to an edge
-CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY Index
-edgeNeighborInd(const VerticesArr3& vv, VertInd iVedge1, VertInd iVedge2);
-
-/// Index of triangle's vertex opposed to a triangle
-CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY Index
-opposedVertexInd(const NeighborsArr3& nn, TriInd iTopo);
-
-/// If triangle has a given vertex return vertex-index
-CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY Index
-vertexInd(const VerticesArr3& vv, VertInd iV);
-
-/// Given triangle and a vertex find opposed triangle
-CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY TriInd
-opposedTriangle(const Triangle& tri, VertInd iVert);
-
-/// Given triangle and an edge find neighbor sharing the edge
-CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY TriInd
-edgeNeighbor(const Triangle& tri, VertInd iVedge1, VertInd iVedge2);
-
-/// Given two triangles, return vertex of first triangle opposed to the second
-CDT_EXPORT CDT_INLINE_IF_HEADER_ONLY VertInd
-opposedVertex(const Triangle& tri, TriInd iTopo);
 
 /// Test if point lies in a circumscribed circle of a triangle
 template <typename T>
