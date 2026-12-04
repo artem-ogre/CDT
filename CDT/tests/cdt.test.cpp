@@ -654,7 +654,7 @@ static std::size_t countNonDelaunayEdges(const Triangulation<double>& cdt)
             const auto& a = cdt.vertices[t.vertices[0]];
             const auto& b = cdt.vertices[t.vertices[1]];
             const auto& c = cdt.vertices[t.vertices[2]];
-            const auto& d = cdt.vertices[opposedVertex(cdt.triangles[iN], iT)];
+            const auto& d = cdt.vertices[cdt.triangles[iN].opposedVertex(iT)];
             if(predicates::incircle(a.x, a.y, b.x, b.y, c.x, c.y, d.x, d.y) >
                0.)
             {
