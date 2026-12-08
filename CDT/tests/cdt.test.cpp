@@ -1584,6 +1584,43 @@ TEST_CASE("Duplicated constraint edge with intersecting constraints", "")
     REQUIRE_THROWS_AS(cdt.insertEdges(edges), CDT::InvalidEdgeSplitVertex);
 }
 
+TEST_CASE("DontCheck: constraint edge crossed by a later one is removed", "")
+{
+    // Constraint edge (1, 3) crosses the already inserted (0, 2). The crossed
+    // edge used to stay in fixedEdges although it was no longer in the
+    // triangulation: refinement then read out of bounds looking up its
+    // triangles, and conforming re-inserted it.
+    const std::vector<V2d<double> > vertices = {
+        {0., 0.},
+        {3., 0.},
+        {3., 2.},
+        {0., 3.},
+    };
+    const std::vector<Edge> edges = {
+        {VertInd(0), VertInd(2)},
+        {VertInd(1), VertInd(3)},
+    };
+    const bool isConforming = GENERATE(false, true);
+    auto cdt = Triangulation<double>(
+        VertexInsertionOrder::AsProvided,
+        IntersectingConstraintEdges::DontCheck,
+        0.0);
+    cdt.insertVertices(vertices);
+    // super-triangle vertices come first
+    const VertInd off = VertInd(cdt.vertices.size() - vertices.size());
+    isConforming ? cdt.conformToEdges(edges) : cdt.insertEdges(edges);
+    REQUIRE(CDT::verifyTopology(cdt));
+    REQUIRE_FALSE(
+        cdt.fixedEdges.count(Edge(VertInd(off + 0), VertInd(off + 2))));
+    if(!isConforming)
+        REQUIRE(cdt.fixedEdges.count(Edge(VertInd(off + 1), VertInd(off + 3))));
+    const EdgeUSet triEdges = extractEdgesFromTriangles(cdt.triangles);
+    for(const Edge& e : cdt.fixedEdges)
+        REQUIRE(triEdges.count(e));
+    REQUIRE_NOTHROW(cdt.refineTriangles(VertInd(10)));
+    REQUIRE(CDT::verifyTopology(cdt));
+}
+
 TEST_CASE("Regression test #230: vertex near existing constraint edge", "")
 {
     // Vertex 3 is 4e-17 inside hull edge (0, 1), within minDistToConstraintEdge:
