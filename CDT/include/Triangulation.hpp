@@ -364,6 +364,14 @@ void Triangulation<T, TNearPointLocator>::fixEdge(const Edge& edge)
     }
 }
 
+template <typename T, typename TNearPointLocator>
+void Triangulation<T, TNearPointLocator>::unfixEdge(const Edge& edge)
+{
+    fixedEdges.erase(edge);
+    overlapCount.erase(edge);
+    pieceToOriginals.erase(edge);
+}
+
 namespace detail
 {
 
@@ -671,7 +679,8 @@ void Triangulation<T, TNearPointLocator>::insertEdgeIteration(
             return;
         }
         case IntersectingConstraintEdges::DontCheck:
-            assert(!fixedEdges.count(Edge(iVL, iVR)));
+            // crossed edge is removed by re-triangulating the pseudo-polygons
+            unfixEdge(Edge(iVL, iVR));
             break;
         }
 
@@ -896,7 +905,8 @@ void Triangulation<T, TNearPointLocator>::conformToEdgeIteration(
             return;
         }
         case IntersectingConstraintEdges::DontCheck:
-            assert(!fixedEdges.count(Edge(iVleft, iVright)));
+            // crossed edge must not be re-inserted after it is flipped
+            unfixEdge(Edge(iVleft, iVright));
             break;
         }
 

@@ -69,7 +69,9 @@ struct CDT_EXPORT IntersectingConstraintEdges
         TryResolve, ///< attempt to resolve constraint edge intersections
         /**
          * No checks: slightly faster but less safe.
-         * User must provide a valid input without intersecting constraints.
+         * Intended for input without intersecting constraints. A constraint
+         * edge that is crossed by a later one is removed, together with its
+         * overlap count and piece-to-original mapping.
          */
         DontCheck,
     };
@@ -1156,6 +1158,8 @@ private:
     TriIndUSet growToBoundary(std::stack<TriInd> seeds) const;
     void fixEdge(const Edge& edge);
     void fixEdge(const Edge& edge, const Edge& originalEdge);
+    /// Stop tracking an edge as a constraint (fixed) edge
+    void unfixEdge(const Edge& edge);
     /**
      *  Split existing constraint (fixed) edge
      * @param edge fixed edge to split
