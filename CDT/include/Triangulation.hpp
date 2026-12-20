@@ -561,12 +561,14 @@ void Triangulation<T>::insertEdgeIteration(
         return;
     }
     Triangle t = triangles[iT];
-    std::vector<TriInd> intersected(1, iT);
-    std::vector<VertInd> polyL, polyR;
-    polyL.reserve(2);
+    std::vector<TriInd>& intersected = m_intersected;
+    std::vector<VertInd>& polyL = m_polyL;
+    std::vector<VertInd>& polyR = m_polyR;
+    intersected.assign(1, iT);
+    polyL.clear();
     polyL.push_back(iA);
     polyL.push_back(iVL);
-    polyR.reserve(2);
+    polyR.clear();
     polyR.push_back(iA);
     polyR.push_back(iVR);
     unordered_map<Edge, TriInd> outerTris;
