@@ -1048,6 +1048,15 @@ private:
         VertInd iV3,
         VertInd iV4,
         const bool doFlipFixedEdges = false) const;
+    /// Check if fixed edges forbid flipping edge v2-v4
+    bool isFlipBlockedByFixedEdges(
+        const Triangle& t,
+        const Triangle& tOpo,
+        VertInd iV1,
+        VertInd iV2,
+        VertInd iV3,
+        VertInd iV4,
+        bool doFlipFixedEdges) const;
     /// Check if two fixed edges are pieces of the same original input edge
     bool isSameOriginalEdge(const Edge& e1, const Edge& e2) const;
     bool isRefinementNeeded(
