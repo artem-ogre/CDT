@@ -1300,15 +1300,7 @@ bool Triangulation<T>::isFlipNeeded(
 {
     const Triangle& t = triangles[iT];       // v1, v2, v4
     const Triangle& tOpo = triangles[iTopo]; // v3, v4, v2
-    const Index i1 = vertexInd(t.vertices, iV1);
-    const Index i3 = vertexInd(tOpo.vertices, iV3);
-    if(!doFlipFixedEdges && t.isEdgeFixed(ccw(i1)))
-        return false; // flip not needed if the original edge is fixed
-    // the flip would make a triangle out of two pieces of one input edge
-    if((t.isEdgeFixed(i1) && tOpo.isEdgeFixed(cw(i3)) &&
-        isSameOriginalEdge(Edge(iV1, iV2), Edge(iV2, iV3))) ||
-       (tOpo.isEdgeFixed(i3) && t.isEdgeFixed(cw(i1)) &&
-        isSameOriginalEdge(Edge(iV3, iV4), Edge(iV4, iV1))))
+    if(isFlipBlockedByFixedEdges(t, tOpo, iV1, iV2, iV3, iV4, doFlipFixedEdges))
         return false;
     const V2d<T>& v1 = vertices[iV1];
     const V2d<T>& v2 = vertices[iV2];
@@ -1346,6 +1338,29 @@ bool Triangulation<T>::isFlipNeeded(
     if(iV4 < nSuperTriVerts)
         return locatePointLine(v4, v2, v3) == locatePointLine(v1, v2, v3);
     return isInCircumcircle(v1, v2, v3, v4);
+}
+
+template <typename T>
+bool Triangulation<T>::isFlipBlockedByFixedEdges(
+    const Triangle& t,    // v1, v2, v4
+    const Triangle& tOpo, // v3, v4, v2
+    const VertInd iV1,
+    const VertInd iV2,
+    const VertInd iV3,
+    const VertInd iV4,
+    const bool doFlipFixedEdges) const
+{
+    if(!t.hasFixedEdges() && !tOpo.hasFixedEdges())
+        return false;
+    const Index i1 = vertexInd(t.vertices, iV1);
+    const Index i3 = vertexInd(tOpo.vertices, iV3);
+    if(!doFlipFixedEdges && t.isEdgeFixed(ccw(i1)))
+        return true; // the original edge is fixed
+    // the flip would make a triangle out of two pieces of one input edge
+    return (t.isEdgeFixed(i1) && tOpo.isEdgeFixed(cw(i3)) &&
+            isSameOriginalEdge(Edge(iV1, iV2), Edge(iV2, iV3))) ||
+           (tOpo.isEdgeFixed(i3) && t.isEdgeFixed(cw(i1)) &&
+            isSameOriginalEdge(Edge(iV3, iV4), Edge(iV4, iV1)));
 }
 
 /* Flip edge between T and Topo:

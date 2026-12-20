@@ -449,6 +449,12 @@ struct CDT_EXPORT Triangle
         fixedEdgeBitFlags |= static_cast<unsigned char>(1 << i);
     }
 
+    /// Check if any edge is fixed
+    bool hasFixedEdges() const
+    {
+        return fixedEdgeBitFlags != 0;
+    }
+
     /// Mark all edges as not fixed
     void unfixEdges()
     {
