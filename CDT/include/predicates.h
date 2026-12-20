@@ -670,7 +670,8 @@ namespace detail {
     template <typename T> const T Constants<T>::isperrboundB   = (T( 5) + T(  72) * Epsilon<T>()) * Epsilon<T>();
     template <typename T> const T Constants<T>::isperrboundC   = (T(71) + T(1408) * Epsilon<T>()) * Epsilon<T>() * Epsilon<T>();
 
-    template <typename T> T orient2d(T const ax, T const ay, T const bx, T const by, T const cx, T const cy) {
+    namespace detail {
+    template <typename T> T orient2dAdapt(T const ax, T const ay, T const bx, T const by, T const cx, T const cy) {
         const T acx = ax - cx;
         const T bcx = bx - cx;
         const T acy = ay - cy;
@@ -703,12 +704,23 @@ namespace detail {
         const detail::Expansion<T, 16> D = ((B + detail::ExpansionBase<T>::TwoTwoDiff(acxtail, bcy, acytail, bcx)) + detail::ExpansionBase<T>::TwoTwoDiff(acx, bcytail, acy, bcxtail)) + detail::ExpansionBase<T>::TwoTwoDiff(acxtail, bcytail, acytail, bcxtail);
         return D.mostSignificant();
     }
+    }
+
+    // stage A is inline, the rest of the adaptive test is out of line
+    template <typename T> T orient2d(T const ax, T const ay, T const bx, T const by, T const cx, T const cy) {
+        const T detleft = (ax - cx) * (by - cy);
+        const T detright = (ay - cy) * (bx - cx);
+        const T det = detleft - detright;
+        if(std::abs(det) > Constants<T>::ccwerrboundA * (std::abs(detleft) + std::abs(detright))) return det;
+        return detail::orient2dAdapt(ax, ay, bx, by, cx, cy);
+    }
 
     template <typename T> T orient2d(T const*const pa, T const*const pb, T const*const pc) {
         return orient2d(pa[0], pa[1], pb[0], pb[1], pc[0], pc[1]);
     }
 
-    template <typename T> T incircle(T const ax, T const ay, T const bx, T const by, T const cx, T const cy, T const dx, T const dy) {
+    namespace detail {
+    template <typename T> T incircleAdapt(T const ax, T const ay, T const bx, T const by, T const cx, T const cy, T const dx, T const dy) {
         const T adx = ax - dx;
         const T bdx = bx - dx;
         const T cdx = cx - dx;
@@ -759,6 +771,25 @@ namespace detail {
             +   (adx * bdy - ady * bdx) *  (cdx * cdxtail + cdy * cdytail) * T(2));
         if(std::abs(det) >= std::abs(errbound)) return det;
         return detail::exact::incircle(ax, ay, bx, by, cx, cy, dx, dy);
+    }
+    }
+
+    template <typename T> T incircle(T const ax, T const ay, T const bx, T const by, T const cx, T const cy, T const dx, T const dy) {
+        const T adx = ax - dx, ady = ay - dy;
+        const T bdx = bx - dx, bdy = by - dy;
+        const T cdx = cx - dx, cdy = cy - dy;
+        const T bdxcdy = bdx * cdy, cdxbdy = cdx * bdy;
+        const T cdxady = cdx * ady, adxcdy = adx * cdy;
+        const T adxbdy = adx * bdy, bdxady = bdx * ady;
+        const T alift = adx * adx + ady * ady;
+        const T blift = bdx * bdx + bdy * bdy;
+        const T clift = cdx * cdx + cdy * cdy;
+        const T det = alift * (bdxcdy - cdxbdy) + blift * (cdxady - adxcdy) + clift * (adxbdy - bdxady);
+        const T permanent = (std::abs(bdxcdy) + std::abs(cdxbdy)) * alift
+                          + (std::abs(cdxady) + std::abs(adxcdy)) * blift
+                          + (std::abs(adxbdy) + std::abs(bdxady)) * clift;
+        if(std::abs(det) > Constants<T>::iccerrboundA * permanent) return det;
+        return detail::incircleAdapt(ax, ay, bx, by, cx, cy, dx, dy);
     }
 
     template <typename T> T incircle(T const*const pa, T const*const pb, T const*const pc, T const*const pd) {
