@@ -1233,6 +1233,9 @@ private:
     TriIndVec m_vertTris; /// one triangle adjacent to each vertex
     TriIndVec m_triStack; /// reused edge-flip stack
     TriIndVec m_traversedTris;
+    std::vector<VertInd> m_polyL;
+    std::vector<VertInd> m_polyR;
+    TriIndVec m_intersected;
     std::vector<bool> m_traversedMask;
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     ICallbackHandler* m_callbackHandler; /// user-provided callback handler
