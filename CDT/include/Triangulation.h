@@ -41,11 +41,6 @@ struct CDT_EXPORT IntersectingConstraintEdges
     {
         NotAllowed, ///< constraint edge intersections are not allowed
         TryResolve, ///< attempt to resolve constraint edge intersections
-        /**
-         * No checks: slightly faster but less safe.
-         * User must provide a valid input without intersecting constraints.
-         */
-        DontCheck,
     };
 };
 

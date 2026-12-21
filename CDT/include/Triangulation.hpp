@@ -616,9 +616,6 @@ void Triangulation<T>::insertEdgeIteration(
             remaining.push_back(Edge(iNewVert, iB));
             return;
         }
-        case IntersectingConstraintEdges::DontCheck:
-            assert(!crossesFixed);
-            break;
         }
 
         const PtLineLocation::Enum loc =
@@ -861,9 +858,6 @@ void Triangulation<T>::conformToEdgeIteration(
 #endif
             return;
         }
-        case IntersectingConstraintEdges::DontCheck:
-            assert(!crossesFixed);
-            break;
         }
 
         iT = iTopo;
