@@ -1406,8 +1406,24 @@ inline bool Triangulation<T>::isFlipNeeded(
 {
     const Triangle& t = triangles[iT];       // v1, v2, v4
     const Triangle& tOpo = triangles[iTopo]; // v3, v4, v2
-    if(isFlipBlockedByFixedEdges(t, tOpo, iV1, iV2, iV3, iV4, doFlipFixedEdges))
+    if((t.hasFixedEdges() || tOpo.hasFixedEdges()) &&
+       isFlipBlockedByFixedEdges(
+           t, tOpo, iV1, iV2, iV3, iV4, doFlipFixedEdges))
         return false;
+    if(iV1 < nSuperTriVerts || iV2 < nSuperTriVerts ||
+       iV3 < nSuperTriVerts || iV4 < nSuperTriVerts)
+        return isFlipNeededAtSuperTriangle(iV1, iV2, iV3, iV4);
+    return isInCircumcircle(
+        vertices[iV1], vertices[iV2], vertices[iV3], vertices[iV4]);
+}
+
+template <typename T>
+bool Triangulation<T>::isFlipNeededAtSuperTriangle(
+    const VertInd iV1,
+    const VertInd iV2,
+    const VertInd iV3,
+    const VertInd iV4) const
+{
     const V2d<T>& v1 = vertices[iV1];
     const V2d<T>& v2 = vertices[iV2];
     const V2d<T>& v3 = vertices[iV3];
@@ -1441,9 +1457,7 @@ inline bool Triangulation<T>::isFlipNeeded(
     // flip-candidate edge does not touch super-triangle
     if(iV2 < nSuperTriVerts)
         return locatePointLine(v2, v3, v4) == locatePointLine(v1, v3, v4);
-    if(iV4 < nSuperTriVerts)
-        return locatePointLine(v4, v2, v3) == locatePointLine(v1, v2, v3);
-    return isInCircumcircle(v1, v2, v3, v4);
+    return locatePointLine(v4, v2, v3) == locatePointLine(v1, v2, v3);
 }
 
 template <typename T>
@@ -1456,8 +1470,6 @@ bool Triangulation<T>::isFlipBlockedByFixedEdges(
     const VertInd iV4,
     const bool doFlipFixedEdges) const
 {
-    if(!t.hasFixedEdges() && !tOpo.hasFixedEdges())
-        return false;
     const Index i1 = vertexInd(t.vertices, iV1);
     const Index i3 = vertexInd(tOpo.vertices, iV3);
     if(!doFlipFixedEdges && t.isEdgeFixed(ccw(i1)))
