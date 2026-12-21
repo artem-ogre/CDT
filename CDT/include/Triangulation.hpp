@@ -1395,7 +1395,7 @@ bool Triangulation<T>::isSameOriginalEdge(const Edge& e1, const Edge& e2) const
  *                       v2
  */
 template <typename T>
-bool Triangulation<T>::isFlipNeeded(
+inline bool Triangulation<T>::isFlipNeeded(
     const TriInd iT,
     const TriInd iTopo,
     const VertInd iV1,
@@ -1816,7 +1816,7 @@ OptionalVertInd Triangulation<T>::splitEncroachedEdge(
  *                v2
  */
 template <typename T>
-void Triangulation<T>::flipEdge(
+inline void Triangulation<T>::flipEdge(
     const TriInd iT,
     const TriInd iTopo,
     const VertInd v1,
