@@ -221,10 +221,6 @@ public slots:
             m_intersectingEdgesStrategy =
                 CDT::IntersectingConstraintEdges::TryResolve;
             break;
-        case 2:
-            m_intersectingEdgesStrategy =
-                CDT::IntersectingConstraintEdges::DontCheck;
-            break;
         }
         updateCDT();
     }
@@ -911,7 +907,6 @@ public:
         QComboBox* isecStrategy = new QComboBox;
         isecStrategy->addItem("NotAllowed");
         isecStrategy->addItem("TryResolve");
-        isecStrategy->addItem("DontCheck");
         isecStrategy->setCurrentIndex(1);
         connect(
             isecStrategy,

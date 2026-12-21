@@ -455,8 +455,6 @@ std::string to_string(const IntersectingConstraintEdges::Enum& ice)
 {
     switch(ice)
     {
-    case IntersectingConstraintEdges::DontCheck:
-        return "no-check";
     case IntersectingConstraintEdges::NotAllowed:
         return "ignore";
     case IntersectingConstraintEdges::TryResolve:
