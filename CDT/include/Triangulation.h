@@ -1048,6 +1048,12 @@ private:
         VertInd iV3,
         VertInd iV4,
         const bool doFlipFixedEdges = false) const;
+    /// Flip check when a vertex belongs to the super-triangle
+    bool isFlipNeededAtSuperTriangle(
+        VertInd iV1,
+        VertInd iV2,
+        VertInd iV3,
+        VertInd iV4) const;
     /// Check if fixed edges forbid flipping edge v2-v4
     bool isFlipBlockedByFixedEdges(
         const Triangle& t,
