@@ -2373,3 +2373,21 @@ TEST_CASE(
     else
         REQUIRE(topologyString(cdt) == topologyString(outFile));
 }
+
+TEST_CASE("Regression test #253: later vertex outside super-triangle", "")
+{
+    auto cdt = Triangulation<double>();
+    cdt.insertVertices({{0., 0.}, {1., 0.}, {0., 1.}, {1., 1.}});
+    const std::size_t nVertices = cdt.vertices.size();
+    const std::size_t nTriangles = cdt.triangles.size();
+
+    // the first point of the batch is fine, the second one is far outside
+    REQUIRE_THROWS_AS(
+        cdt.insertVertices({{0.5, 0.25}, {100., 100.}}), CDT::Error);
+    REQUIRE(cdt.vertices.size() == nVertices);
+    REQUIRE(cdt.triangles.size() == nTriangles);
+
+    cdt.insertVertices({{0.5, 0.25}});
+    REQUIRE(cdt.vertices.size() == nVertices + 1);
+    REQUIRE(CDT::verifyTopology(cdt));
+}

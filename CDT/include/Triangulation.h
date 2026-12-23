@@ -563,6 +563,8 @@ public:
      * @param getY getter of Y-coordinate
      * @throw FinalizedError if triangulation was already finalized
      * @throw DuplicateVertexError if an inserted vertex is a duplicate
+     * @throw Error if, in a repeated call, a vertex is not strictly inside the
+     * super-triangle created by the first call. No vertices are added then.
      */
     template <
         typename TVertexIter,
@@ -578,6 +580,8 @@ public:
      * @param vertices vector of vertices to insert
      * @throw FinalizedError if triangulation was already finalized
      * @throw DuplicateVertexError if an inserted vertex is a duplicate
+     * @throw Error if, in a repeated call, a vertex is not strictly inside the
+     * super-triangle created by the first call. No vertices are added then.
      */
     void insertVertices(const std::vector<V2d<T> >& vertices);
     /**
@@ -1278,6 +1282,24 @@ void Triangulation<T>::insertVertices(
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
 
     const bool isFirstTime = vertices.empty();
+    if(!isFirstTime) // super-triangle is sized by the first call and is fixed
+    {
+        // check before adding any vertex to leave triangulation unchanged
+        for(TVertexIter it = first; it != last; ++it)
+        {
+            const PtTriLocation::Enum location = locatePointTriangle(
+                V2d<T>(getX(*it), getY(*it)),
+                vertices[0],
+                vertices[1],
+                vertices[2]);
+            if(location != PtTriLocation::Inside)
+            {
+                handleException(Error(
+                    "Vertex is not strictly inside the super-triangle",
+                    CDT_SOURCE_LOCATION));
+            }
+        }
+    }
 
     //
     // performance optimization: pre-allocate triangles and vertices
