@@ -259,6 +259,19 @@ cdt.eraseOuterTrianglesAndHoles();
 /* calculate all edges (on demand) */ = CDT::extractEdgesFromTriangles(cdt.triangles);
 ```
 
+**Constraining an inner polygon that is not a hole**
+
+If an inner polygon is not supposed to be a hole, insert its edges twice. This flips the inside/outside state two times when crossing the polygon: the second flip cancels the first.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="./images/inner-polygon-dark.svg"><img src="./images/inner-polygon.svg" alt="Star inside a polygon: a hole when its edges are added once, kept when added twice" height="230"/></picture>
+
+```cpp
+cdt.insertEdges(/* outer edges */);
+cdt.insertEdges(/* inner edges */);
+cdt.insertEdges(/* inner edges */); // second time: not a hole
+cdt.eraseOuterTrianglesAndHoles();
+```
+
 **Conforming Delaunay triangulation**
 
 Use `CDT::Triangulation::conformToEdges` instead of `CDT::Triangulation::insertEdges`
