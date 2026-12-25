@@ -586,7 +586,7 @@ public:
      *
      * Uses only original vertices: no new verties are added
      *
-     * <img src="./images/show-case.png" alt="CDT show-case: constrained and
+     * <img src="./images/show-case.svg" alt="CDT show-case: constrained and
      * conforming triangulations, convex hulls, automatically removing holes"
      * style='height: 100%; width: 100%; max-height: 300px; object-fit:
      * contain'/>
@@ -629,7 +629,7 @@ public:
      *
      * Uses only original vertices: no new verties are added
      *
-     * <img src="./images/show-case.png" alt="CDT show-case: constrained and
+     * <img src="./images/show-case.svg" alt="CDT show-case: constrained and
      * conforming triangulations, convex hulls, automatically removing holes"
      * style='height: 100%; width: 100%; max-height: 300px; object-fit:
      * contain'/>
@@ -655,7 +655,7 @@ public:
      *
      * May add new vertices.
      *
-     * <img src="./images/show-case.png" alt="CDT show-case: constrained and
+     * <img src="./images/show-case.svg" alt="CDT show-case: constrained and
      * conforming triangulations, convex hulls, automatically removing holes"
      * style='height: 100%; width: 100%; max-height: 300px; object-fit:
      * contain'/>
@@ -698,7 +698,7 @@ public:
      *
      * May add new vertices.
      *
-     * <img src="./images/show-case.png" alt="CDT show-case: constrained and
+     * <img src="./images/show-case.svg" alt="CDT show-case: constrained and
      * conforming triangulations, convex hulls, automatically removing holes"
      * style='height: 100%; width: 100%; max-height: 300px; object-fit:
      * contain'/>
