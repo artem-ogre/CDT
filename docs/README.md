@@ -37,7 +37,7 @@ CDT is a C++ library for generating and refining constraint or conforming Delaun
     - Custom point/edge type
     - Callbacks
 - [Error handling](#error-handling)
-- [Python bindings?](#python-bindings)
+- [Official Python bindings](#python-bindings)
 - [Unofficial bindings](#unofficial-bindings)
 - [Contributors](#contributors)
 - [Contributing](#contributing)
@@ -346,9 +346,19 @@ CDT reports errors by throwing exceptions. All of them derive from `CDT::Error` 
 
 <a name="python-bindings"></a>
 
-## Python bindings?
+## Official Python bindings
 
-For Python bindings check-out [PythonCDT](https://github.com/artem-ogre/PythonCDT)
+[PythonCDT](https://github.com/artem-ogre/PythonCDT) can be installed with pip:
+
+```bash
+pip install pythoncdt
+```
+
+or with conda:
+
+```bash
+conda install -c conda-forge pythoncdt
+```
 
 <a name="unofficial-bindings"></a>
 
