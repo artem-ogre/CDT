@@ -407,7 +407,10 @@ conda install -c conda-forge pythoncdt
 <a name="contributing"></a>
 
 ## Contributing
-Any feedback and contributions are welcome.
+Feedback and contributions are welcome.
+
+Found a bug? Open an issue with a small input that reproduces it.
+Fixed it with AI? Share the prompt instead of the diff.
 
 <a name="license"></a>
 
