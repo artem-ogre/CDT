@@ -2247,6 +2247,22 @@ TEST_CASE("Finalized triangulation rejects erasing, collecting, refining", "")
     REQUIRE(CDT::verifyTopology(cdt));
 }
 
+TEST_CASE("Finalized triangulation without vertices rejects modification", "")
+{
+    auto cdt = Triangulation<double>();
+    cdt.insertVertices(std::vector<V2d<double> >());
+    cdt.eraseSuperTriangle();
+    REQUIRE(cdt.isFinalized());
+    REQUIRE(cdt.vertices.empty());
+    REQUIRE(cdt.triangles.empty());
+
+    REQUIRE_THROWS_AS(cdt.eraseSuperTriangle(), FinalizedError);
+    REQUIRE_THROWS_AS(
+        cdt.insertVertices(std::vector<V2d<double> >{{0., 0.}, {1., 0.}}),
+        FinalizedError);
+    REQUIRE(cdt.vertices.empty());
+}
+
 TEST_CASE("Triangle masks: missing flags keep triangles and extra flags are ignored")
 {
     const std::vector<V2d<double> > vertices = {

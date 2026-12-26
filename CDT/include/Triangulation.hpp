@@ -64,6 +64,7 @@ template <typename T>
 Triangulation<T>::Triangulation()
     : m_intersectingEdgesStrategy(detail::defaults::intersectingEdgesStrategy)
     , m_minDistToConstraintEdge(detail::defaults::minDistToConstraintEdge)
+    , m_isFinalized(false)
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     , m_callbackHandler(NULL)
 #endif
@@ -75,6 +76,7 @@ Triangulation<T>::Triangulation(
     const T minDistToConstraintEdge)
     : m_intersectingEdgesStrategy(intersectingEdgesStrategy)
     , m_minDistToConstraintEdge(minDistToConstraintEdge)
+    , m_isFinalized(false)
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     , m_callbackHandler(NULL)
 #endif
@@ -198,6 +200,7 @@ void Triangulation<T>::finalizeTriangulation(
     if(isFinalized())
         handleException(FinalizedError(CDT_SOURCE_LOCATION));
 
+    m_isFinalized = true;
     m_vertTris = TriIndVec();
     // remove super-triangle
     vertices.erase(vertices.begin(), vertices.begin() + nSuperTriVerts);
@@ -2282,7 +2285,7 @@ void Triangulation<T>::insertVertices(const std::vector<V2d<T> >& newVertices)
 template <typename T>
 bool Triangulation<T>::isFinalized() const
 {
-    return m_vertTris.empty() && !vertices.empty();
+    return m_isFinalized || (m_vertTris.empty() && !vertices.empty());
 }
 
 template <typename T>

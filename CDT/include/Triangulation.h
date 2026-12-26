@@ -1241,6 +1241,7 @@ private:
 
     IntersectingConstraintEdges::Enum m_intersectingEdgesStrategy;
     T m_minDistToConstraintEdge;
+    bool m_isFinalized;
     TriIndVec m_vertTris; /// one triangle adjacent to each vertex
     TriIndVec m_triStack; /// reused edge-flip stack
     TriIndVec m_traversedTris;
