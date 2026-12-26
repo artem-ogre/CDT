@@ -1473,6 +1473,31 @@ TEST_CASE("Duplicated constraint edge with intersecting constraints", "")
     REQUIRE_THROWS_AS(cdt.insertEdges(edges), CDT::InvalidEdgeSplitVertex);
 }
 
+TEST_CASE("Conforming midpoint that lands on an existing vertex", "")
+{
+    const std::vector<V2d<double> > vertices = {
+        {20., 13.},
+        {18., 19.},
+        {2., 3.},
+        {0., 17.},
+        {5., 16.},
+    };
+    const std::vector<Edge> edges = {
+        {VertInd(1), VertInd(2)},
+        {VertInd(0), VertInd(3)},
+    };
+    auto cdt =
+        Triangulation<double>(IntersectingConstraintEdges::TryResolve, 0.0);
+    cdt.insertVertices(vertices);
+    REQUIRE_NOTHROW(cdt.conformToEdges(edges));
+    REQUIRE(CDT::verifyTopology(cdt));
+    bool isVertexOnFixedEdge = false;
+    for(const Edge& e : cdt.calculateFixedEdges())
+        if(e.v1() == VertInd(4 + 3) || e.v2() == VertInd(4 + 3))
+            isVertexOnFixedEdge = true;
+    REQUIRE(isVertexOnFixedEdge);
+}
+
 TEST_CASE("Regression test #230: vertex near existing constraint edge", "")
 {
     // Vertex 3 is 4e-17 inside hull edge (0, 1), within minDistToConstraintEdge:

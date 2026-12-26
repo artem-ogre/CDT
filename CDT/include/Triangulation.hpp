@@ -997,8 +997,27 @@ void Triangulation<T>::conformToEdgeIteration(
     const VertInd iMid = verticesCount();
     const V2d<T>& start = vertices[iA];
     const V2d<T>& end = vertices[iB];
-    addNewVertex(
-        V2d<T>((start.x + end.x) / T(2), (start.y + end.y) / T(2)), noNeighbor);
+    const V2d<T> mid((start.x + end.x) / T(2), (start.y + end.y) / T(2));
+    const OptionalTriInd iTmid = walkTriangles(iA, mid);
+    if(iTmid.hasValue())
+    {
+        const Triangle& tMid = triangles[iTmid.value()];
+        for(Index i(0); i < Index(3); ++i)
+        {
+            const VertInd iV = tMid.vertices[i];
+            if(vertices[iV] != mid)
+                continue;
+#ifdef CDT_CXX11_IS_SUPPORTED
+            remaining.emplace_back(Edge(iV, iB), originals, overlaps);
+            remaining.emplace_back(Edge(iA, iV), originals, overlaps);
+#else
+            remaining.push_back(make_tuple(Edge(iV, iB), originals, overlaps));
+            remaining.push_back(make_tuple(Edge(iA, iV), originals, overlaps));
+#endif
+            return;
+        }
+    }
+    addNewVertex(mid, noNeighbor);
 
 #ifdef CDT_ENABLE_CALLBACK_HANDLER
     if(m_callbackHandler)
