@@ -160,13 +160,17 @@ CDT uses modern CMake and should *just work* out of the box without any surprise
 
 **CMake options**
 
-| Option                        | Default value | Description                                                                                    |
-|-------------------------------| :-----------: |:-----------------------------------------------------------------------------------------------|
-| `CDT_USE_64_BIT_INDEX_TYPE`   |      `OFF`      | Use 64bits to store vertex/triangle index types. Otherwise 32bits are used (up to 4.2bn items) |
-| `CDT_USE_AS_COMPILED_LIBRARY` |      `OFF`      | Instantiate templates for float and double and compiled into a library                         |
-| `CDT_DISABLE_EXCEPTIONS`      |      `OFF`      | Disables exceptions: instead of throwing the library will call `std::terminate`                |
-| `CDT_ENABLE_CALLBACK_HANDLER` |      `OFF`      | If enabled it is possible to provide a callback handler to the triangulation                   |
-| `CDT_ENSURE_PRECISE_MATH_IN_CONSTRUCTIONS` | `OFF` | Disables fast-math and floating-point contraction in constructions too, not only in predicates. See [Floating-point compiler options](#floating-point-options) |
+All options are `OFF` by default.
+
+**`CDT_USE_AS_COMPILED_LIBRARY`**<br>Compile CDT into a library with templates instantiated for `float` and `double`. Otherwise CDT is header-only.
+
+**`CDT_USE_64_BIT_INDEX_TYPE`**<br>Use 64 bits to store vertex/triangle indices. Otherwise 32 bits are used (up to 4.2bn items).
+
+**`CDT_ENABLE_CALLBACK_HANDLER`**<br>Make it possible to provide a callback handler to the triangulation.
+
+**`CDT_DISABLE_EXCEPTIONS`**<br>Call `std::terminate` instead of throwing exceptions.
+
+**`CDT_ENSURE_PRECISE_MATH_IN_CONSTRUCTIONS`**<br>Disable fast-math and floating-point contraction in constructions too, not only in predicates. See [Floating-point compiler options](#floating-point-options).
 
 <a name="floating-point-options"></a>
 
@@ -347,13 +351,15 @@ See [`cdt.test.cpp`](../CDT/tests/cdt.test.cpp) for usage examples.
 
 CDT reports errors by throwing exceptions. All of them derive from `CDT::Error` (itself a `std::runtime_error`) and carry a message and the source location they were thrown from.
 
-| Exception | Thrown by | When                                                                                                                                                                                                  |
-|-----------|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `CDT::FinalizedError` | `insertVertices`, `insertEdges`, `conformToEdges`, `refineTriangles`, `findEncroachedFixedEdges`, `collect...` and `erase...` methods | triangulation was already finalized with one of the `erase` methods                                                                                                                                   |
-| `CDT::DuplicateVertexError` | `insertVertices` | inserted vertex coincides with an already inserted one                                                                                                                                                |
-| `CDT::IntersectingConstraintsError` | `insertEdges`, `conformToEdges` | constraint edges intersect while `CDT::IntersectingConstraintEdges::NotAllowed` is used                                                                                                               |
-| `CDT::InvalidEdgeSplitVertex` | `insertEdges`, `conformToEdges` | intersection of constraint edges can not be resolved while `CDT::IntersectingConstraintEdges::TryResolve` is used: split vertex position is breaking triangulation topology due to floating-point rounding errors |
-| `CDT::Error` | `insertVertices`, `insertEdges`, `conformToEdges` | triangulation ended up in an unexpected state                                                                                                                                                         |
+**`CDT::DuplicateVertexError`**<br>Vertex passed to `insertVertices` coincides with an already inserted one.
+
+**`CDT::IntersectingConstraintsError`**<br>Constraint edges passed to `insertEdges` or `conformToEdges` intersect, and intersections are not allowed (`NotAllowed` strategy).
+
+**`CDT::InvalidEdgeSplitVertex`**<br>Intersection of constraint edges passed to `insertEdges` or `conformToEdges` can not be resolved (`TryResolve` strategy): because of floating-point rounding errors the split vertex would break the triangulation topology.
+
+**`CDT::FinalizedError`**<br>Triangulation was already finalized with one of the `erase` methods. After that it is not possible to insert, refine, or call `findEncroachedFixedEdges`, `collect...` and `erase...` methods.
+
+**`CDT::Error`**<br>Triangulation ended up in an unexpected state while inserting vertices or edges.
 
 ⚠️ With `CDT_DISABLE_EXCEPTIONS` the library calls `std::terminate` instead of throwing.
 

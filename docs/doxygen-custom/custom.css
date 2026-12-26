@@ -28,6 +28,7 @@ table.memberdecls .memTemplItemRight {
 
 code {
     vertical-align: baseline;
+    overflow-wrap: break-word;
 }
 
 html {
