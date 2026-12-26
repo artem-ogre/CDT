@@ -2,7 +2,7 @@
 
 ## What is CDT
 
-CDT is a C++ library for generating and refining constraint or conforming Delaunay triangulations.
+CDT is a C++ library for generating and refining constrained or conforming Delaunay triangulations.
 - **open-source:** permissively-licensed under Mozilla Public License (MPL) 2.0
 - **cross-platform:** tested on Windows, Linux (Ubuntu), and macOS; tested architectures: `x64` and `arm64`
 - **portable:** backwards-compatible with C++98
@@ -152,7 +152,7 @@ A [recipe](https://packages.spack.io/package.html?name=cdt) for CDT is available
 
 ## Installation/Building
 
-CDT uses modern CMake and should *just work* out of the box without any surprises. The are many ways to consume CDT:
+CDT uses modern CMake and should *just work* out of the box without any surprises. There are many ways to consume CDT:
 - copy headers and use as a header-only library
 - add to CMake project directly with `add_subdirectory`
 - pre-build and add to CMake project as a dependency with `find_package`
@@ -198,7 +198,7 @@ To use as **header-only** copy headers from `CDT/include`
 
 To use as a **compiled library** define `CDT_USE_AS_COMPILED_LIBRARY` and compile `CDT.cpp`
 
-**Consume pre-build CDT in CMake project with [find_package](https://cmake.org/cmake/help/latest/command/find_package.html)**
+**Consume pre-built CDT in CMake project with [find_package](https://cmake.org/cmake/help/latest/command/find_package.html)**
 
 CDT provides package config files that can be included by other projects to find and use it.
 
@@ -397,7 +397,7 @@ conda install -c conda-forge pythoncdt
 - [alkonior](https://github.com/alkonior): finding, reproducing, and reporting a bug ([#142](https://github.com/artem-ogre/CDT/issues/142))
 - [ldcMasa](https://github.com/ldcMasa): finding compilation issue ([#144](https://github.com/artem-ogre/CDT/issues/144))
 - [egladil86](https://github.com/egladil86): finding, reproducing, and reporting a bug ([#148](https://github.com/artem-ogre/CDT/issues/148))
-- [Som1Lse](https://github.com/Som1Lse): fuzzing CDT: finding, reproducing, and reporting bugs ([#154](https://github.com/artem-ogre/CDT/issues/148))
+- [Som1Lse](https://github.com/Som1Lse): fuzzing CDT: finding, reproducing, and reporting bugs ([#154](https://github.com/artem-ogre/CDT/issues/154))
 - [Madrich](https://github.com/Madrich): help with implementing user callbacks ([#178](https://github.com/artem-ogre/CDT/issues/178))
 - [davidkellerman](https://github.com/davidkellerman): finding and reproducing bug in KDTree's `nearest` method ([#200](https://github.com/artem-ogre/CDT/issues/200))
 - [Boris Clémençon](https://github.com/borisclemencon): finding and reproducing, and reporting a bug ([#204](https://github.com/artem-ogre/CDT/issues/204))
@@ -420,7 +420,7 @@ CDT includes third-party code under other licenses:
 
 For attribution you can use the following template:
 ```
-This software is based part on CDT (C++ library for constrained Delaunay triangulation):
+This software is based in part on CDT (C++ library for constrained Delaunay triangulation):
 Copyright © 2019 Leica Geosystems Technology AB
 Copyright © The CDT Contributors
 Licensed under the MPL-2.0 license.
@@ -453,7 +453,7 @@ Pages 119-138,
 2003,
 DOI 10.1080/713811749.
 
-<a name="[3]">[3]</a> Olivier Devillers, Sylvvain Pion, Monique Tellaud,
+<a name="[3]">[3]</a> Olivier Devillers, Sylvain Pion, Monique Teillaud,
 Walking in a triangulation,
 _International Journal of Foundations of Computer Science_,
 Volume 13,
