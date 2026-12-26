@@ -63,3 +63,15 @@ html.dark-mode .light-mode-only {
 html.dark-mode .dark-mode-only {
     display: inline;
 }
+
+@media (max-width: 600px) {
+    .wide-only {
+        display: none;
+    }
+}
+
+@media (min-width: 601px) {
+    .phone-only {
+        display: none;
+    }
+}

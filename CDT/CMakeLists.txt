@@ -234,6 +234,10 @@ if(DOXYGEN_FOUND)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CDT_README})
         file(READ ${CDT_README} CDT_README_CONTENT)
         string(REGEX REPLACE
+            "<picture><source media=\"\\(max-width[^>]*srcset=\"([^\"]*)\"><source media=\"\\(max-width[^>]*srcset=\"([^\"]*)\">(<source [^>]*><img) src=\"([^\"]*)\"([^>]*)></picture>"
+            "<span class=\"wide-only\"><picture>\\3 src=\"\\4\"\\5></picture></span><span class=\"phone-only\"><picture><source srcset=\"\\1\"><img src=\"\\2\"\\5></picture></span>"
+            CDT_README_CONTENT "${CDT_README_CONTENT}")
+        string(REGEX REPLACE
             "<picture><source [^>]*srcset=\"([^\"]*)\"><img src=\"([^\"]*)\"([^>]*)></picture>"
             "<span class=\"light-mode-only\"><img src=\"\\2\"\\3></span><span class=\"dark-mode-only\"><img src=\"\\1\"\\3></span>"
             CDT_README_CONTENT "${CDT_README_CONTENT}")

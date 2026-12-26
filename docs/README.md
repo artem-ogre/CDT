@@ -48,7 +48,7 @@ CDT is a C++ library for generating and refining constraint or conforming Delaun
 <a name="what-can-cdt-do"></a>
 
 ## What can CDT do?
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/show-case-dark.svg"><img src="./images/show-case.svg" alt="CDT show-case: constrained and conforming triangulations, convex hulls, automatically removing holes, refinement" style='height: 100%; width: 100%; max-height: 300px; object-fit: contain'/></picture>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./images/show-case-phone-dark.svg"><source media="(max-width: 600px)" srcset="./images/show-case-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="./images/show-case-dark.svg"><img src="./images/show-case.svg" alt="CDT show-case: constrained and conforming triangulations, convex hulls, automatically removing holes, refinement" width="1675"/></picture></p>
 
 - Constrained Delaunay Triangulations: force edges into Delaunay triangulation
 - Conforming Delaunay Triangulations: add new points into Delaunay triangulation until the edge is present in triangulation
@@ -59,7 +59,7 @@ CDT is a C++ library for generating and refining constraint or conforming Delaun
 <a name="properly-handling-the-corner-cases"></a>
 
 ## Properly Handling the Corner-Cases
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/corner-cases-dark.svg"><img src="./images/corner-cases.svg" alt="CDT supported corner cases: points on edges, overlapping edges, resolving edge intersections" style='height: 100%; width: 100%; max-height: 300px; object-fit: contain'/></picture>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./images/corner-cases-phone-dark.svg"><source media="(max-width: 600px)" srcset="./images/corner-cases-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="./images/corner-cases-dark.svg"><img src="./images/corner-cases.svg" alt="CDT supported corner cases: points on edges, overlapping edges, resolving edge intersections" width="1054"/></picture></p>
 
 - Points exactly on the edges
 - Exactly overlapping edges
@@ -68,7 +68,7 @@ CDT is a C++ library for generating and refining constraint or conforming Delaun
 <a name="refinement"></a>
 
 ## Refinement
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/refinement-dark.svg"><img src="./images/refinement.svg" alt="CDT refinement: minimum angle and maximum triangle area criteria" style='height: 100%; width: 100%; max-height: 300px; object-fit: contain'/></picture>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./images/refinement-phone-dark.svg"><source media="(max-width: 600px)" srcset="./images/refinement-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="./images/refinement-dark.svg"><img src="./images/refinement.svg" alt="CDT refinement: minimum angle and maximum triangle area criteria" width="787"/></picture></p>
 
 `CDT::Triangulation::refineTriangles` improves the shape of the triangles by inserting new points (Steiner points).
 
@@ -85,7 +85,7 @@ CDT is a C++ library for generating and refining constraint or conforming Delaun
 
 **Limits of refinement**
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/refinement-limits-dark.svg"><img src="./images/refinement-limits.svg" alt="Sharp corner of the input that refinement can not improve" style='height: 100%; width: 100%; max-height: 200px; object-fit: contain'/></picture>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="./images/refinement-limits-phone-dark.svg"><source media="(max-width: 600px)" srcset="./images/refinement-limits-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="./images/refinement-limits-dark.svg"><img src="./images/refinement-limits.svg" alt="Sharp corner of the input that refinement can not improve" width="512"/></picture></p>
 
 Some places can not be refined: e.g., a sharp angle between two constraint edges comes from the input and can not be made any larger.
 - `CDT::Triangulation::refineTriangles` returns `CDT::Unrefined` with the counts of the refinements that could not be performed
@@ -231,7 +231,7 @@ Public API is provided in two places:
 
 **Delaunay triangulation without constraints (triangulated convex-hull)**
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/LakeSuperior-dark.svg"><img src="./images/LakeSuperior.svg" alt="Example of a triangulated convex hull" height="150"/></picture>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./images/LakeSuperior-dark.svg"><img src="./images/LakeSuperior.svg" alt="Example of a triangulated convex hull" width="330"/></picture></p>
 
 ```cpp
 #include "CDT.h"
@@ -246,7 +246,7 @@ cdt.eraseSuperTriangle();
 
 **Constrained Delaunay triangulation (auto-detected boundaries and holes)**
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/A-dark.svg"><img src="./images/A.svg" alt="Example of a triangulation with constrained boundaries and auto-detected holes" height="150"/></picture>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./images/A-dark.svg"><img src="./images/A.svg" alt="Example of a triangulation with constrained boundaries and auto-detected holes" width="370"/></picture></p>
 
 ```cpp
 // ... same as above
@@ -263,7 +263,7 @@ cdt.eraseOuterTrianglesAndHoles();
 
 If an inner polygon is not supposed to be a hole, insert its edges twice. This flips the inside/outside state two times when crossing the polygon: the second flip cancels the first.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/inner-polygon-dark.svg"><img src="./images/inner-polygon.svg" alt="Star inside a polygon: a hole when its edges are added once, kept when added twice" height="230"/></picture>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./images/inner-polygon-dark.svg"><img src="./images/inner-polygon.svg" alt="Star inside a polygon: a hole when its edges are added once, kept when added twice" width="370"/></picture></p>
 
 ```cpp
 cdt.insertEdges(/* outer edges */);
@@ -278,7 +278,7 @@ Use `CDT::Triangulation::conformToEdges` instead of `CDT::Triangulation::insertE
 
 **Refinement**
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/A_refined-dark.svg"><img src="./images/A_refined.svg" alt="Example of a refined triangulation" height="150"/></picture>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./images/A_refined-dark.svg"><img src="./images/A_refined.svg" alt="Example of a refined triangulation" width="370"/></picture></p>
 
 ```cpp
 // ... same as above
@@ -425,7 +425,7 @@ ${INSERT_FULL_MPL_2.0_TEXT}
 <a name="example-gallery"></a>
 
 ## Example Gallery
-<picture><source media="(prefers-color-scheme: dark)" srcset="./images/A-dark.svg"><img src="./images/A.svg" alt="A" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/A_refined-dark.svg"><img src="./images/A_refined.svg" alt="A" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/A_refined_area-dark.svg"><img src="./images/A_refined_area.svg" alt="A" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Bean-dark.svg"><img src="./images/Bean.svg" alt="Bean" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Guitar-dark.svg"><img src="./images/Guitar.svg" alt="Guitar" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Guitar_no_holes-dark.svg"><img src="./images/Guitar_no_holes.svg" alt="Guitar with holes" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Guitar_refined-dark.svg"><img src="./images/Guitar_refined.svg" alt="Guitar refined by maximum triangle area" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/LakeSuperior-dark.svg"><img src="./images/LakeSuperior.svg" alt="Lake Superior" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Sweden-dark.svg"><img src="./images/Sweden.svg" alt="Sweden" style='height: 45%; width: 45%; object-fit: contain'/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Sweden_refined-dark.svg"><img src="./images/Sweden_refined.svg" alt="Sweden refined by minimum angle" style='height: 45%; width: 45%; object-fit: contain'/></picture> <a name="overlapping-boundaries-example"/><picture><source media="(prefers-color-scheme: dark)" srcset="./images/Overlapping_boundaries-dark.svg"><img src="./images/Overlapping_boundaries.svg" alt="Overlapping boundaries" style='height: 45%; width: 45%; object-fit: contain'/></picture></a> 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="./images/A-dark.svg"><img src="./images/A.svg" alt="A" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/A_refined-dark.svg"><img src="./images/A_refined.svg" alt="A" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/A_refined_area-dark.svg"><img src="./images/A_refined_area.svg" alt="A" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Bean-dark.svg"><img src="./images/Bean.svg" alt="Bean" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Guitar-dark.svg"><img src="./images/Guitar.svg" alt="Guitar" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Guitar_no_holes-dark.svg"><img src="./images/Guitar_no_holes.svg" alt="Guitar with holes" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Guitar_refined-dark.svg"><img src="./images/Guitar_refined.svg" alt="Guitar refined by maximum triangle area" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/LakeSuperior-dark.svg"><img src="./images/LakeSuperior.svg" alt="Lake Superior" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Sweden-dark.svg"><img src="./images/Sweden.svg" alt="Sweden" width="377"/></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="./images/Sweden_refined-dark.svg"><img src="./images/Sweden_refined.svg" alt="Sweden refined by minimum angle" width="377"/></picture> <a name="overlapping-boundaries-example"/><picture><source media="(prefers-color-scheme: dark)" srcset="./images/Overlapping_boundaries-dark.svg"><img src="./images/Overlapping_boundaries.svg" alt="Overlapping boundaries" width="300"/></picture></a></p>
 
 <a name="bibliography"></a>
 
